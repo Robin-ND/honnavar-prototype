@@ -152,7 +152,7 @@
     if (v.valueMissing) return pick('required');
     if (v.patternMismatch) return pick('pattern');
     if (v.tooShort) return pick('minlength');
-    if (v.tooLong) return pick('maxlength');
+    if (v.tooLong || (el.maxLength > 0 && typeof el.value === 'string' && el.value.length > el.maxLength)) return pick('maxlength');
     if (v.rangeUnderflow) return pick('min');
     if (v.rangeOverflow) return pick('max');
     if (v.typeMismatch || v.badInput || v.stepMismatch) return pick('type');
@@ -347,11 +347,33 @@
       wireApp(el, def, c);
       if (def.mount) try { def.mount(el, c); } catch (e) { console.error(e); }
     });
+    restoreForms();
   }
   P.render = render;
+  // Switching language re-renders the screen; keep what was typed or chosen in its forms (TC-246, 21 Dec meeting).
+  const FIELDS = '.dev input, .dev textarea, .dev select';
+  function snapForms() {
+    const v = [];
+    document.querySelectorAll(FIELDS).forEach((el) => {
+      if (!el.name || ['hidden', 'file', 'submit', 'button'].includes(el.type)) return;
+      v.push({ name: el.name, type: el.type, value: el.value, checked: el.checked });
+    });
+    P.keptForms = v.length ? { path: location.hash.split('?')[0], v } : null;
+  }
+  function restoreForms() {
+    const k = P.keptForms; P.keptForms = null;
+    if (!k || location.hash.split('?')[0] !== k.path) return;
+    const els = [...document.querySelectorAll(FIELDS)], used = new Set();
+    k.v.forEach((f) => {
+      const el = els.find((e) => !used.has(e) && e.name === f.name && e.type === f.type && (f.type === 'radio' || f.type === 'checkbox' ? e.value === f.value : true));
+      if (!el) return; used.add(el);
+      if (f.type === 'radio' || f.type === 'checkbox') { if (el.checked !== f.checked) { el.checked = f.checked; el.dispatchEvent(new Event('change', { bubbles: true })); } }
+      else if (el.value !== f.value) { el.value = f.value; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    });
+  }
 
   function wireApp(el, def, ctx) {
-    el.querySelectorAll('[data-lang-toggle]').forEach((b) => b.addEventListener('click', () => { PREF.lang = LANG === 'en' ? 'kn' : 'en'; store.set('hp.lang', PREF.lang); setQ({ lang: PREF.lang }); }));
+    el.querySelectorAll('[data-lang-toggle]').forEach((b) => b.addEventListener('click', () => { snapForms(); PREF.lang = LANG === 'en' ? 'kn' : 'en'; store.set('hp.lang', PREF.lang); setQ({ lang: PREF.lang }); }));
     el.querySelectorAll('[data-retry]').forEach((b) => b.addEventListener('click', () => setQ({ state: def.states[0].id })));
     el.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); location.hash = b.dataset.go; }));
     el.querySelectorAll('[data-to-state]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); setQ({ state: b.dataset.toState }); }));
@@ -404,7 +426,7 @@
   }
   function wireToolbar(def, q) {
     document.querySelectorAll('.vbar [data-device]').forEach((b) => b.addEventListener('click', () => { PREF.device = b.dataset.device; store.set('hp.device', PREF.device); setQ({ device: PREF.device }); }));
-    document.querySelectorAll('.vbar [data-lang]').forEach((b) => b.addEventListener('click', () => { PREF.lang = b.dataset.lang; store.set('hp.lang', PREF.lang); setQ({ lang: PREF.lang }); }));
+    document.querySelectorAll('.vbar [data-lang]').forEach((b) => b.addEventListener('click', () => { snapForms(); PREF.lang = b.dataset.lang; store.set('hp.lang', PREF.lang); setQ({ lang: PREF.lang }); }));
     document.querySelector('.vbar [data-who]')?.addEventListener('change', (e) => { const v = e.target.value; if (v === 'guest') P.who.signedIn[def.app] = false; else { P.who[def.app] = v; P.who.signedIn[def.app] = true; } P.saveWho(); P.closed = {}; render(); });
     const s = document.querySelector('[data-screen-select]');
     if (s) s.addEventListener('change', () => P.go(s.value, { device: q.device, lang: q.lang }));

@@ -616,14 +616,42 @@
     if (len < 2 || len > 80) return { q: q0, len, skipped: len < 2 ? 'short' : 'long', kitchens: [], dishes: [] };
     const q = q0.toLowerCase();
     const has = (v) => v != null && norm(v).toLowerCase().includes(q);   // plain text: % and quotes are ordinary characters
-    const kitchens = [], dishes = [];
+    const kitchens = [], dishes = [], closeKitchens = [], closeDishes = [];
+    // Fuzzy (18 Dec review follow-up, 21 Dec meeting): from 3 letters, close spellings also match ("biriyani" finds Biryani).
+    const fz = len >= 3 && FUZZY_OK.test(q0) ? (v) => v != null && fuzzy(v, q) : () => false;
     D.kitchens.filter((k) => k.status === 'active').forEach((k) => {
       const kHit = has(k.name.en) || has(k.name.kn) || (!o.namesOnly && (has(k.description?.en) || has(k.description?.kn)));
-      const ds = P.dishes(k.key).filter((d) => (!o.veg || d.isVeg) && (has(d.name.en) || has(d.name.kn) || (!o.namesOnly && (has(d.category?.en) || has(d.category?.kn) || has(d.description?.en) || has(d.description?.kn)))));
+      const exact = (d) => has(d.name.en) || has(d.name.kn) || (!o.namesOnly && (has(d.category?.en) || has(d.category?.kn) || has(d.description?.en) || has(d.description?.kn)));
+      const ds = P.dishes(k.key).filter((d) => (!o.veg || d.isVeg) && exact(d));
       if (o.veg ? ds.length : kHit || ds.length) if (kHit || o.veg) kitchens.push(k);
       ds.forEach((d) => dishes.push({ k, d }));
+      P.dishes(k.key).filter((d) => (!o.veg || d.isVeg) && !exact(d) && (fz(d.name.en) || fz(d.name.kn))).forEach((d) => closeDishes.push({ k, d }));
+      if (!kHit && !o.veg && (fz(k.name.en) || fz(k.name.kn))) closeKitchens.push(k);
     });
-    return { q: q0, len, kitchens, dishes };
+    return { q: q0, len, kitchens, dishes, closeKitchens, closeDishes: closeDishes.slice(0, 12) };
+  }
+  const FUZZY_OK = /^[\p{L}\p{M}\s'.-]+$/u;   // letters only: codes like %% or ' OR 1=1 are never fuzzy-matched
+  function lev(a, b) {
+    if (Math.abs(a.length - b.length) > 2) return 9;
+    let p = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; }
+    return p[b.length];
+  }
+  // Every typed word (3+ letters) is within 1 edit of a word in the name, or 2 edits for long words; a word may also be the start of a name word.
+  function fuzzy(text, q) {
+    const words = norm(text).toLowerCase().split(/[^\p{L}\p{M}]+/u).filter(Boolean);
+    const qw = q.split(/\s+/).filter(Boolean);
+    return qw.every((w) => {
+      if ([...w].length < 3) return words.some((x) => x.startsWith(w));
+      const tol = [...w].length >= 7 ? 2 : 1;
+      return words.some((x) => lev(w, x) <= tol || (x.length > w.length + 1 && lev(w, x.slice(0, w.length)) <= tol));
+    });
+  }
+  // Dishes of one kitchen that match a search, exact first then close; used to put them at the top of the menu.
+  function kitchenMatches(k, q) {
+    const q0 = norm(q || '').trim(); if ([...q0].length < 2) return [];
+    const r = searchAll(q0, { namesOnly: true });
+    return r.dishes.concat(r.closeDishes).filter((x) => x.k.key === k.key).map((x) => x.d.key);
   }
   function mark(text, q) {
     const t = String(text), i = q ? t.toLowerCase().indexOf(norm(q).toLowerCase()) : -1;
@@ -631,7 +659,7 @@
   }
   function dishHit(ctx, { k, d }, o = {}) {
     const h = hoursAt(k, o.at);
-    return `<a class="cu-hit" href="${ctx.href('customer/kitchen', { k: k.key, dish: d.key })}"${P.tcAttr(o.tc)}><span class="th ${h.open ? '' : 'closed'}">${img(d.image)}</span>
+    return `<a class="cu-hit" href="${ctx.href('customer/kitchen', { k: k.key, dish: d.key, q: o.q || undefined })}"${P.tcAttr(o.tc)}><span class="th ${h.open ? '' : 'closed'}">${img(d.image)}</span>
       <span class="tx"><span class="nm">${P.vmark(d.isVeg)}<span>${mark(nm(d.name), o.q)}</span></span><span class="sb">${esc(nm(k.name))}${h.open ? '' : ` · ${esc(L('Closed', 'ಮುಚ್ಚಿದೆ'))}`}</span></span><span class="pr">${money(d.priceRupees)}</span></a>`;
   }
   function kitchenHit(ctx, k, o = {}) {
@@ -642,7 +670,7 @@
   function suggestHtml(ctx, q, o = {}) {
     const r = searchAll(q, { namesOnly: true, veg: o.veg });
     if (r.skipped) return '';
-    const ks = r.kitchens.slice(0, 3), ds = r.dishes.slice(0, 4);
+    const ks = r.kitchens.concat(r.closeKitchens).slice(0, 3), ds = r.dishes.concat(r.closeDishes).slice(0, 4);
     const all = `<a class="cu-hit all" href="${ctx.href('customer/search', { state: 'results', q, veg: o.veg ? 1 : '' })}"><span class="th" style="display:grid;place-items:center;background:none">${ic('search')}</span><span class="tx">${esc(L(`Search for “${q}”`, `“${q}” ಹುಡುಕಿ`))}</span>${ic('arrow-right', 'chev')}</a>`;
     if (!ks.length && !ds.length) return `<div class="card cu-sugg"${P.tcAttr(o.tc)}><p class="small muted" style="padding:10px 16px">${esc(L('No suggestions yet', 'ಇನ್ನೂ ಸಲಹೆಗಳಿಲ್ಲ'))}</p>${all}</div>`;
     return `<div class="card cu-sugg" role="listbox"${P.tcAttr(o.tc)}>${ks.length ? `<h4>${esc(L('Kitchens', 'ಅಡುಗೆಮನೆಗಳು'))}</h4>${ks.map((k) => kitchenHit(ctx, k, { q })).join('')}` : ''}${ds.length ? `<h4>${esc(L('Dishes', 'ಖಾದ್ಯಗಳು'))}</h4>${ds.map((x) => dishHit(ctx, x, { q })).join('')}` : ''}${all}</div>`;
@@ -650,10 +678,13 @@
   function resultsHtml(ctx, r, o = {}) {
     if (r.skipped === 'short') return P.banner('info', esc(L('Type at least 2 letters to search.', 'ಹುಡುಕಲು ಕನಿಷ್ಠ 2 ಅಕ್ಷರ ಟೈಪ್ ಮಾಡಿ.')), { icon: 'keyboard' });
     if (r.skipped === 'long') return P.banner('info', esc(L('Searches can be up to 80 characters.', 'ಹುಡುಕಾಟ 80 ಅಕ್ಷರಗಳವರೆಗೆ.')), { icon: 'keyboard' });
-    if (!r.kitchens.length && !r.dishes.length) return '';
+    const close = (r.closeDishes || []).length + (r.closeKitchens || []).length;
+    if (!r.kitchens.length && !r.dishes.length && !close) return '';
+    const exactNone = !r.kitchens.length && !r.dishes.length;
     return `<div class="stack" style="--g:10px"${P.tcAttr(o.tc)}>
+      ${r.dishes.length ? `${sech(ic('utensils'), L(`Dishes (${r.dishes.length})`, `ಖಾದ್ಯಗಳು (${r.dishes.length})`))}<div class="card">${r.dishes.map((x) => dishHit(ctx, x, { q: r.q, at: o.at })).join('')}</div>` : ''}
       ${r.kitchens.length ? `${sech(ic('store'), L(`Kitchens (${r.kitchens.length})`, `ಅಡುಗೆಮನೆಗಳು (${r.kitchens.length})`))}<div class="card cu-klist in two">${r.kitchens.map((k) => krow(ctx, k, { at: o.at, tcOpen: o.tcOpen })).join('')}</div>` : ''}
-      ${r.dishes.length ? `${sech(ic('utensils'), L(`Dishes (${r.dishes.length})`, `ಖಾದ್ಯಗಳು (${r.dishes.length})`))}<div class="card">${r.dishes.map((x) => dishHit(ctx, x, { q: r.q, at: o.at })).join('')}</div>` : ''}</div>`;
+      ${close ? `${exactNone ? P.banner('info', esc(L(`No exact match for “${r.q}”. Did you mean one of these?`, `“${r.q}” ಗೆ ನಿಖರ ಹೊಂದಾಣಿಕೆ ಇಲ್ಲ. ಇವುಗಳಲ್ಲಿ ಒಂದೇ?`)), { icon: 'sparkles', tc: o.tcClose }) : ''}${sech(ic('sparkles'), L(`Close matches (${close})`, `ಹತ್ತಿರದ ಹೊಂದಾಣಿಕೆಗಳು (${close})`))}<div class="card"${P.tcAttr(exactNone ? null : o.tcClose)}>${(r.closeKitchens || []).map((k) => kitchenHit(ctx, k, { at: o.at })).join('')}${(r.closeDishes || []).map((x) => dishHit(ctx, x, { q: r.q, at: o.at })).join('')}</div>` : ''}</div>`;
   }
   function wireSearchForms(root, ctx) {
     root.querySelectorAll('form[data-search]').forEach((f) => {
@@ -675,6 +706,7 @@
       { id: 'kannada', label: 'Search in Kannada', kind: 'edge', tcs: ['TC-022', 'TC-357', 'TC-361', 'TC-365'] },
       { id: 'veg', label: 'Veg only: chicken', kind: 'edge', tcs: ['TC-362'] },
       { id: 'closed', label: 'Closed kitchen found', kind: 'edge', tcs: ['TC-363'] },
+      { id: 'fuzzy', label: 'Misspelt search: close matches', kind: 'edge', tcs: ['TC-360'] },
       { id: 'none', label: 'Nothing found', kind: 'empty', tcs: ['TC-018', 'TC-015', 'TC-016', 'TC-353', 'TC-355', 'TC-358', 'TC-359', 'TC-360'] },
       { id: 'limits', label: 'Too short or too long', kind: 'validation', tcs: ['TC-019', 'TC-351', 'TC-352', 'TC-354', 'TC-364'] },
       { id: 'loading', label: 'Searching', kind: 'loading', tcs: [] },
@@ -682,7 +714,7 @@
     ],
     render(ctx) {
       const s = ctx.state;
-      const DEF = { start: '', normal: 'pr', results: 'dosa', kannada: 'ಮೀನು', veg: 'chicken', closed: 'Nagvekar', none: 'pizza', limits: 't', loading: 'biryani', error: 'biryani' };
+      const DEF = { start: '', normal: 'pr', results: 'dosa', fuzzy: 'biriyani', kannada: 'ಮೀನು', veg: 'chicken', closed: 'Nagvekar', none: 'pizza', limits: 't', loading: 'biryani', error: 'biryani' };
       const q = ['start', 'normal', 'results'].includes(s) && ctx.q.q != null ? ctx.q.q : DEF[s];
       const veg = s === 'veg' || !!ctx.q.veg;
       const at = s === 'closed' ? { day: 4, t: '16:00' } : NOW;
@@ -697,7 +729,7 @@
       else if (s === 'results') {
         const r = searchAll(q, { veg });
         const same = q.trim() === 'dosa' && searchAll('   dosa   ', { veg }).dishes.length === r.dishes.length;
-        inner = (r.kitchens.length || r.dishes.length || r.skipped ? resultsHtml(ctx, r, { tc: 'TC-350' }) : P.ui.empty({ icon: 'search-x', title: L(`Nothing found for “${q}”`, `“${q}” ಗೆ ಏನೂ ಸಿಗಲಿಲ್ಲ`), body: esc(L('Try another dish or kitchen name, such as dosa or biryani.', 'ಬೇರೆ ಖಾದ್ಯ ಅಥವಾ ಅಡುಗೆಮನೆ ಹೆಸರು ಪ್ರಯತ್ನಿಸಿ, ಉದಾ: ದೋಸೆ, ಬಿರಿಯಾನಿ.')), action: P.btn(L('See all kitchens', 'ಎಲ್ಲಾ ಅಡುಗೆಮನೆ ನೋಡಿ'), { href: ctx.href('customer/home'), kind: 'secondary' }) }))
+        inner = (r.kitchens.length || r.dishes.length || r.closeDishes?.length || r.closeKitchens?.length || r.skipped ? resultsHtml(ctx, r, { tc: 'TC-350' }) : P.ui.empty({ icon: 'search-x', title: L(`Nothing found for “${q}”`, `“${q}” ಗೆ ಏನೂ ಸಿಗಲಿಲ್ಲ`), body: esc(L('Try another dish or kitchen name, such as dosa or biryani.', 'ಬೇರೆ ಖಾದ್ಯ ಅಥವಾ ಅಡುಗೆಮನೆ ಹೆಸರು ಪ್ರಯತ್ನಿಸಿ, ಉದಾ: ದೋಸೆ, ಬಿರಿಯಾನಿ.')), action: P.btn(L('See all kitchens', 'ಎಲ್ಲಾ ಅಡುಗೆಮನೆ ನೋಡಿ'), { href: ctx.href('customer/home'), kind: 'secondary' }) }))
           + (same ? `<div class="card flat cu-rule"${P.tcAttr('TC-356')}><div class="small">${esc(L('Typed with spaces around it:', 'ಸುತ್ತ ಖಾಲಿ ಜಾಗದೊಂದಿಗೆ ಟೈಪ್ ಮಾಡಿದ್ದು:'))} ${code('   dosa   ')}</div><div class="cu-res ok">${ic('circle-check', 'i-16')}<span>${esc(L(`Same ${r.dishes.length} dishes as “dosa”: the spaces are removed`, `“dosa” ಗೆ ಬಂದ ಅದೇ ${r.dishes.length} ಖಾದ್ಯಗಳು: ಖಾಲಿ ಜಾಗ ತೆಗೆಯಲಾಗಿದೆ`))}</span></div></div>` : '');
       } else if (s === 'kannada') {
         const r = searchAll(q);
@@ -713,6 +745,8 @@
         inner = (resultsHtml(ctx, r) || P.ui.empty({ icon: 'leaf', tc: 'TC-362', title: L('No veg dishes match “chicken”', '“chicken” ಗೆ ಹೊಂದುವ ಸಸ್ಯಾಹಾರಿ ಖಾದ್ಯ ಇಲ್ಲ'), body: esc(L('Veg only is on: chicken dishes are hidden, and kitchens show only when they have a matching veg dish.', 'ಸಸ್ಯಾಹಾರ ಮಾತ್ರ ಆನ್ ಆಗಿದೆ: ಚಿಕನ್ ಖಾದ್ಯಗಳು ಮರೆಯಾಗಿವೆ; ಹೊಂದುವ ಸಸ್ಯಾಹಾರಿ ಖಾದ್ಯ ಇದ್ದರೆ ಮಾತ್ರ ಅಡುಗೆಮನೆ ಕಾಣುತ್ತದೆ.')), action: P.btn(L('Show all dishes', 'ಎಲ್ಲಾ ಖಾದ್ಯ ತೋರಿಸಿ'), { href: ctx.href('customer/search', { state: 'results', q }), kind: 'secondary' }) }));
       } else if (s === 'closed') {
         inner = P.banner('info', esc(L('At 4:00 pm Nagvekar’s is between lunch and dinner. It still shows in search, marked Closed; its menu opens but Add stays off until 6:30 pm.', 'ಮಧ್ಯಾಹ್ನ 4:00 ಕ್ಕೆ ನಾಗ್ವೇಕರ್ಸ್ ಮಧ್ಯಾಹ್ನ ಮತ್ತು ರಾತ್ರಿ ಊಟದ ನಡುವೆ ಮುಚ್ಚಿದೆ. ಹುಡುಕಾಟದಲ್ಲಿ "ಮುಚ್ಚಿದೆ" ಎಂದು ಕಾಣುತ್ತದೆ; ಸಂಜೆ 6:30 ರವರೆಗೆ ಸೇರಿಸಲಾಗದು.')), { icon: 'clock' }) + resultsHtml(ctx, searchAll(q, { at }), { at, tcOpen: 'TC-363' });
+      } else if (s === 'fuzzy') {
+        inner = resultsHtml(ctx, searchAll(q, { veg }), { tcClose: 'TC-360' });
       } else if (s === 'none') {
         const n80 = 'nagvekar'.repeat(10);
         inner = P.ui.empty({ icon: 'search-x', tc: 'TC-018', title: L('Nothing found for “pizza”', '“pizza” ಗೆ ಏನೂ ಸಿಗಲಿಲ್ಲ'), body: esc(L('No kitchen near you makes pizza. Try another dish or kitchen name, such as dosa or biryani.', 'ಹತ್ತಿರದ ಯಾವ ಅಡುಗೆಮನೆಯೂ ಪಿಜ್ಜಾ ಮಾಡುವುದಿಲ್ಲ. ಬೇರೆ ಖಾದ್ಯ ಅಥವಾ ಅಡುಗೆಮನೆ ಹೆಸರು ಪ್ರಯತ್ನಿಸಿ.')), action: P.btn(L('Back to all kitchens', 'ಎಲ್ಲಾ ಅಡುಗೆಮನೆಗಳಿಗೆ ಹಿಂತಿರುಗಿ'), { href: ctx.href('customer/home'), kind: 'secondary', icon: 'arrow-left' }) })
@@ -721,7 +755,7 @@
             ['TC-016', code('Quick Bites'), esc(L('Not listed: the kitchen is suspended', 'ಪಟ್ಟಿಯಲ್ಲಿಲ್ಲ: ಅಡುಗೆಮನೆ ಅಮಾನತಾಗಿದೆ')), 'bad'],
             ['TC-358', code('%%'), esc(L('No results: % is searched as a plain character, not “match everything”', 'ಫಲಿತಾಂಶ ಇಲ್ಲ: % ಅನ್ನು ಸಾಮಾನ್ಯ ಚಿಹ್ನೆಯಾಗಿ ಹುಡುಕಲಾಗುತ್ತದೆ')), 'bad'],
             ['TC-359', code("' OR 1=1 --"), esc(L('No results; nothing else happens', 'ಫಲಿತಾಂಶ ಇಲ್ಲ; ಬೇರೇನೂ ಆಗುವುದಿಲ್ಲ')), 'bad'],
-            ['TC-360', code('biriyani'), esc(L('No results for the misspelling; “Chicken Biryani” is not found (to confirm: suggest close matches?)', 'ತಪ್ಪು ಕಾಗುಣಿತಕ್ಕೆ ಫಲಿತಾಂಶ ಇಲ್ಲ; “Chicken Biryani” ಸಿಗುವುದಿಲ್ಲ (ದೃಢೀಕರಿಸಬೇಕು)')), 'warn'],
+            ['TC-360', code('biriyani'), esc(L(`Not “nothing found”: from 3 letters close spellings match, so ${searchAll('biriyani').closeDishes.length} biryani dishes show under Close matches (see the Misspelt search state)`, `“ಏನೂ ಸಿಗಲಿಲ್ಲ” ಅಲ್ಲ: 3 ಅಕ್ಷರದಿಂದ ಹತ್ತಿರದ ಕಾಗುಣಿತಗಳೂ ಹೊಂದುತ್ತವೆ, ಆದ್ದರಿಂದ ${searchAll('biriyani').closeDishes.length} ಬಿರಿಯಾನಿ ಖಾದ್ಯಗಳು ಹತ್ತಿರದ ಹೊಂದಾಣಿಕೆಗಳಲ್ಲಿ ಕಾಣುತ್ತವೆ`)), 'ok'],
             ['TC-355', `${code(n80.slice(0, 24) + '…')} ${esc(L('(exactly 80 characters)', '(ನಿಖರವಾಗಿ 80 ಅಕ್ಷರ)'))}`, esc(L(`Searched: ${searchAll(n80).dishes.length + searchAll(n80).kitchens.length} results`, `ಹುಡುಕಲಾಗಿದೆ: ${searchAll(n80).dishes.length + searchAll(n80).kitchens.length} ಫಲಿತಾಂಶ`)), 'ok'],
           ]);
       } else if (s === 'limits') {
@@ -796,6 +830,7 @@
       { id: 'max', label: '20 of one dish', kind: 'validation', tcs: ['TC-026', 'TC-032'] },
       { id: 'unavailable', label: 'Sold-out dish', kind: 'edge', tcs: ['TC-028'] },
       { id: 'closed', label: 'Kitchen closed', kind: 'edge', tcs: ['TC-017'] },
+      { id: 'searched', label: 'Opened from search: matches first', kind: 'data', tcs: [] },
       { id: 'switch', label: 'Dish from a second kitchen', kind: 'edge', tcs: ['TC-029', 'TC-255', 'TC-370'] },
       { id: 'no-photo', label: 'Dish without a photo', kind: 'edge', tcs: ['TC-033', 'TC-248'] },
       { id: 'slow', label: 'Slow network: text first', kind: 'edge', tcs: ['TC-249', 'TC-274'] },
@@ -824,13 +859,20 @@
       const diet = ctx.q.diet || '';
       const pend = s === 'switch' ? { k: 'prameela', d: 'fish-thali' } : (PENDING && PENDING.k === k.key && s === 'normal' ? PENDING : null);
       let firstVeg = true, firstClosed = true;
+      // Searched dishes come first (21 Dec meeting): the matches for the search text, or the one dish tapped in search.
+      const sq = s === 'searched' ? ctx.q.q || 'fry' : ctx.q.q;
+      const hits = s === 'normal' || s === 'searched' ? (sq ? kitchenMatches(k, sq) : ctx.q.dish ? [ctx.q.dish] : []) : [];
+      const hitDs = hits.map((key) => P.dishes(k.key).find((d) => d.key === key)).filter((d) => d && (!diet || (diet === 'veg' ? d.isVeg : !d.isVeg)));
+      const top = hitDs.length ? `<section class="cu-cat" data-hits><div class="cu-cathead"><h2 class="section-title">${esc(sq ? L(`Matches for “${sq}”`, `“${sq}” ಗೆ ಹೊಂದುವವು`) : L('The dish you searched', 'ನೀವು ಹುಡುಕಿದ ಖಾದ್ಯ'))}</h2><span>${esc(L(`${hitDs.length} items`, `${hitDs.length} ಖಾದ್ಯಗಳು`))}</span></div>
+        <div class="card flat cu-dishes">${hitDs.map((d) => dishRow(ctx, k, d, qty(d), { closed: !h.open, hl: true })).join('')}</div></section>` : '';
       const cats = k.categories.map((c) => {
         let ds = c.dishes.filter((d) => !diet || (diet === 'veg' ? d.isVeg : !d.isVeg));
         if (s === 'no-photo' && c.key === 'meals-sweets') ds = ds.concat([{ key: 'dharwad-pedha', name: { en: 'Dharwad Pedha', kn: 'ಧಾರವಾಡ ಪೇಡ' }, priceRupees: 35, isVeg: true, available: true, image: '', description: { en: 'Milk sweet from Dharwad (2 pcs)', kn: 'ಧಾರವಾಡದ ಹಾಲಿನ ಸಿಹಿ (2)' } }]);
+        if (hitDs.length) ds = ds.filter((d) => !hits.includes(d.key));
         if (!ds.length) return '';
         return `<section class="cu-cat"><div class="cu-cathead"><h2 class="section-title">${esc(nm(c.name))}</h2><span>${esc(L(`${ds.length} items`, `${ds.length} ಖಾದ್ಯಗಳು`))}</span></div>
           <div class="card flat cu-dishes">${ds.map((d) => {
-            const o = { closed: !h.open, slow: s === 'slow', hl: ctx.q.dish === d.key || (s === 'max' && d.key === 'holige-2-pcs') };
+            const o = { closed: !h.open, slow: s === 'slow', hl: (!hitDs.length && ctx.q.dish === d.key) || (s === 'max' && d.key === 'holige-2-pcs') };
             if (firstVeg && s === 'normal') { o.tcVeg = 'TC-250'; firstVeg = false; }
             if (!h.open && firstClosed) { o.tcClosed = 'TC-017'; firstClosed = false; }
             if (s === 'unavailable' && !d.available) o.tcSold = 'TC-028';
@@ -855,7 +897,7 @@
       const stripTc = s === 'adding' ? ['TC-025', 'TC-256'] : s === 'max' ? 'TC-032' : null;
       const strip = mine ? cartStrip(ctx, cart, stripTc) : '';
       const maxNote = s === 'max' ? `<div class="cu-gut mt-2"><p class="cap"${P.tcAttr('TC-032')}><b>${esc(L('20 × Holige (2 pcs) = ₹1,200 · accepted', '20 × ಹೋಳಿಗೆ (2) = ₹1,200 · ಸ್ವೀಕೃತ'))}</b></p></div>` : '';
-      const menu = `${notes ? `<div class="cu-gut mt-3">${notes}</div>` : ''}${strip}${maxNote}${df}${cats}<div style="height:24px"></div>`;
+      const menu = `${notes ? `<div class="cu-gut mt-3">${notes}</div>` : ''}${strip}${maxNote}${df}${top}${cats}<div style="height:24px"></div>`;
       let body = `${hero}${khead(ctx, k, h, { tcOpen: s === 'normal' ? 'TC-250' : null })}<div class="cu-kgrid"><div>${menu}</div>${sideCart(ctx, cart, k, stripTc)}</div>`;
       if (s === 'large-text') body = `<div class="cu-zoom">${body}</div>`;
       const overlay = pend ? replaceSheet(ctx, calc(liveCart() && liveCart().lines.length ? liveCart() : SAMPLE), k, dishOf(pend.k, pend.d)) : '';

@@ -424,7 +424,7 @@
         const acts = [];
         if (st === 'placed') acts.push(P.btn(L('Cancel order', 'ಆರ್ಡರ್ ರದ್ದುಮಾಡಿ'), { kind: 'secondary', icon: 'ban', href: ctx.href('customer/cancel', { no: o.no }), block: true }), `<p class="cap muted">${L(`You can cancel until the kitchen accepts (within ${D.acceptWindowMin} minutes).`, `ಅಡುಗೆಮನೆ ಒಪ್ಪುವವರೆಗೆ (${D.acceptWindowMin} ನಿಮಿಷದೊಳಗೆ) ರದ್ದುಮಾಡಬಹುದು.`)}</p>`);
         if (st === 'picked_up') acts.push(P.btn(L('Track rider live', 'ರೈಡರ್ ಅನ್ನು ಲೈವ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ'), { icon: 'navigation', href: ctx.href('customer/track', { no: o.no }), block: true, lg: true }));
-        if (st !== 'placed' && st !== 'picked_up') acts.push(`<p class="cap muted">${L('The kitchen has accepted, so the order can no longer be cancelled in the app. Call support if you must cancel.', 'ಅಡುಗೆಮನೆ ಒಪ್ಪಿಕೊಂಡಿರುವುದರಿಂದ ಆ್ಯಪ್‌ನಲ್ಲಿ ರದ್ದುಮಾಡಲಾಗದು. ರದ್ದುಮಾಡಬೇಕಾದರೆ ಸಹಾಯವಾಣಿಗೆ ಕರೆ ಮಾಡಿ.')}</p>`);
+        if (st !== 'placed') acts.push(P.btn(L('Cancel order', 'ಆರ್ಡರ್ ರದ್ದುಮಾಡಿ'), { kind: 'secondary', icon: 'ban', href: ctx.href('customer/cancel', { no: o.no }), block: true }), `<p class="cap muted">${L('The kitchen has started, but you can still cancel: tell us why, and the kitchen and our team are told at once.', 'ಅಡುಗೆಮನೆ ಆರಂಭಿಸಿದೆ, ಆದರೂ ರದ್ದುಮಾಡಬಹುದು: ಕಾರಣ ತಿಳಿಸಿ; ಅಡುಗೆಮನೆ ಮತ್ತು ನಮ್ಮ ತಂಡಕ್ಕೆ ತಕ್ಷಣ ತಿಳಿಸಲಾಗುತ್ತದೆ.')}</p>`);
         acts.push(help);
         const riderId = s === 'rider-changed' ? 'RDR-004' : o.rider;
         const rider = riderId && st !== 'placed' ? C.riderCard(riderId, { tc: s === 'rider-changed' ? 'TC-061' : null }) : `<div class="card flat co-card small"${P.tcAttr(st === 'placed' ? 'TC-080' : null)}>${ic('bike', 'i-14')} ${L('No rider assigned yet, so there is no Call rider button. One is assigned after the kitchen accepts.', 'ಇನ್ನೂ ರೈಡರ್ ನಿಯೋಜನೆ ಆಗಿಲ್ಲ, ಆದ್ದರಿಂದ ರೈಡರ್‌ಗೆ ಕರೆ ಬಟನ್ ಇಲ್ಲ. ಅಡುಗೆಮನೆ ಒಪ್ಪಿದ ನಂತರ ರೈಡರ್ ನಿಯೋಜನೆ ಆಗುತ್ತಾರೆ.')}</div>`;
@@ -631,7 +631,10 @@
     states: [
       { id: 'normal', label: 'Confirm cancel', kind: 'normal', tcs: [] },
       { id: 'done', label: 'Cancelled, refund recorded', kind: 'success', tcs: ['TC-083', 'TC-089', 'TC-086'] },
-      { id: 'accepted', label: 'Too late: accepted', kind: 'denied', tcs: ['TC-084'] },
+      { id: 'accepted', label: 'After the kitchen accepted: reason needed', kind: 'edge', tcs: ['TC-084'] },
+      { id: 'no-reason', label: 'No reason chosen', kind: 'validation', tcs: [] },
+      { id: 'picked', label: 'After pickup: rider on the way', kind: 'edge', tcs: [] },
+      { id: 'late-done', label: 'Cancelled after acceptance', kind: 'success', tcs: [] },
       { id: 'race', label: 'Cancel and accept together', kind: 'edge', tcs: ['TC-088'] },
       { id: 'already', label: 'Already cancelled (old screen)', kind: 'edge', tcs: ['TC-460'] },
       { id: 'other', label: "Another customer's order", kind: 'denied', tcs: ['TC-087'] },
@@ -640,17 +643,34 @@
     ],
     render(ctx) {
       const s = ctx.state;
-      const o = C.pickOrder({ accepted: 1019, race: 1018, already: 1033 }[s] || (ctx.q.no && P.order(ctx.q.no)?.status === 'placed' ? ctx.q.no : 1015));
+      const ACTIVE = ['placed', 'accepted', 'preparing', 'ready', 'picked_up'];
+      const o = C.pickOrder({ accepted: 1019, 'no-reason': 1019, picked: 1027, 'late-done': 1019, race: 1018, already: 1033 }[s] || (ctx.q.no && ACTIVE.includes(P.order(ctx.q.no)?.status) ? ctx.q.no : 1015));
+      const late = o.status !== 'placed';
       const back = ctx.href('customer/order', { no: o.no });
       const wrap = (body) => C.page(ctx, { title: L('Cancel order', 'ಆರ್ಡರ್ ರದ್ದುಮಾಡಿ'), sub: L(`Order #${o.no}`, `ಆರ್ಡರ್ #${o.no}`), back, tab: 'orders', body: `<div class="stack" style="--g:14px;max-width:640px;width:100%;margin:0 auto">${body}</div>` });
       const upi = o.payment === 'upi';
       const refundTxt = upi ? L(`You paid ${P.money(o.total)} by UPI. A refund is recorded as soon as you cancel.`, `ನೀವು UPI ಮೂಲಕ ${P.money(o.total)} ಪಾವತಿಸಿದ್ದೀರಿ. ರದ್ದುಮಾಡಿದ ತಕ್ಷಣ ಮರುಪಾವತಿ ದಾಖಲಾಗುತ್ತದೆ.`) : L('Cash on delivery: nothing to refund.', 'ತಲುಪಿದಾಗ ನಗದು: ಮರುಪಾವತಿ ಇಲ್ಲ.');
       const callSup = P.btn(L('Call support to cancel', 'ರದ್ದುಮಾಡಲು ಸಹಾಯವಾಣಿಗೆ ಕರೆ'), { kind: 'sea', icon: 'phone', href: 'tel:' + C.SUPPORT, block: true });
       if (s === 'other') return wrap(P.ui.denied({ title: L('You can cancel only your own orders', 'ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳನ್ನು ಮಾತ್ರ ರದ್ದುಮಾಡಬಹುದು'), body: L('A cancel for order #1016 (another customer’s) was refused. Nothing changed.', 'ಆರ್ಡರ್ #1016 (ಬೇರೆ ಗ್ರಾಹಕರದು) ರದ್ದತಿ ತಿರಸ್ಕೃತ. ಏನೂ ಬದಲಾಗಿಲ್ಲ.'), tc: 'TC-087', action: P.btn(L('My orders', 'ನನ್ನ ಆರ್ಡರ್‌ಗಳು'), { href: ctx.href('customer/orders'), icon: 'receipt-text' }) }) + C.asWho(C.ME));
-      if (s === 'done') return wrap(P.ui.success({ title: L(`Order #${o.no} cancelled`, `ಆರ್ಡರ್ #${o.no} ರದ್ದಾಗಿದೆ`), body: L(`${C.kName(o)} has been told. You get one message about it.`, `${C.kName(o)} ಗೆ ತಿಳಿಸಲಾಗಿದೆ. ಇದರ ಬಗ್ಗೆ ನಿಮಗೆ ಒಂದು ಸಂದೇಶ ಬರುತ್ತದೆ.`), tc: 'TC-083', action: P.btn(L('Find something else', 'ಬೇರೆ ಏನಾದರೂ ಹುಡುಕಿ'), { href: ctx.href('customer/home'), icon: 'utensils' }) })
+      if (s === 'done' && !ctx.q.late) return wrap(P.ui.success({ title: L(`Order #${o.no} cancelled`, `ಆರ್ಡರ್ #${o.no} ರದ್ದಾಗಿದೆ`), body: L(`${C.kName(o)} has been told. You get one message about it.`, `${C.kName(o)} ಗೆ ತಿಳಿಸಲಾಗಿದೆ. ಇದರ ಬಗ್ಗೆ ನಿಮಗೆ ಒಂದು ಸಂದೇಶ ಬರುತ್ತದೆ.`), tc: 'TC-083', action: P.btn(L('Find something else', 'ಬೇರೆ ಏನಾದರೂ ಹುಡುಕಿ'), { href: ctx.href('customer/home'), icon: 'utensils' }) })
         + `<div class="card co-card"${P.tcAttr(['TC-083', 'TC-089'])}><h3>${L('Refund', 'ಮರುಪಾವತಿ')}</h3><dl class="kv"><dt>${L('Amount', 'ಮೊತ್ತ')}</dt><dd>${P.money(o.total)}</dd><dt>${L('Status', 'ಸ್ಥಿತಿ')}</dt><dd>${L('Recorded', 'ದಾಖಲಾಗಿದೆ')}</dd><dt>${L('UPI refund reference', 'UPI ಮರುಪಾವತಿ ಉಲ್ಲೇಖ')}</dt><dd class="num">434812345678</dd></dl><p class="cap muted mt-2">${L(`Reference given by ${C.kName(o)} for its UPI refund (demo: no money moves).`, `${C.kName(o)} ನೀಡಿದ UPI ಮರುಪಾವತಿ ಉಲ್ಲೇಖ (ಡೆಮೊ: ಹಣ ವರ್ಗಾವಣೆ ಇಲ್ಲ).`)}</p></div>`
         + `<p class="small muted"${P.tcAttr('TC-086')}>${ic('info', 'i-14')} ${L('Cancel was tapped twice: only one cancellation and one message were made.', 'ರದ್ದುಮಾಡಿ ಎರಡು ಬಾರಿ ಒತ್ತಲಾಗಿದೆ: ಒಂದೇ ರದ್ದತಿ ಮತ್ತು ಒಂದೇ ಸಂದೇಶ.')}</p>`);
-      if (s === 'accepted') return wrap(C.mini(o) + P.banner('err', `<b>${L('Cannot cancel in the app', 'ಆ್ಯಪ್‌ನಲ್ಲಿ ರದ್ದುಮಾಡಲಾಗದು')}</b><br>${L('The kitchen has already accepted your order. Call support to cancel.', 'ಅಡುಗೆಮನೆ ಈಗಾಗಲೇ ನಿಮ್ಮ ಆರ್ಡರ್ ಒಪ್ಪಿಕೊಂಡಿದೆ. ರದ್ದುಮಾಡಲು ಸಹಾಯವಾಣಿಗೆ ಕರೆ ಮಾಡಿ.')}`, { tc: 'TC-084', icon: 'lock' }) + callSup);
+      const REASONS = [['changed', L('I changed my mind', 'ನನ್ನ ಮನಸ್ಸು ಬದಲಾಯಿತು')], ['mistake', L('Ordered by mistake', 'ತಪ್ಪಾಗಿ ಆರ್ಡರ್ ಮಾಡಿದೆ')], ['slow', L('It is taking too long', 'ತುಂಬಾ ಸಮಯ ಆಗುತ್ತಿದೆ')], ['address', L('Wrong delivery address', 'ತಪ್ಪು ಡೆಲಿವರಿ ವಿಳಾಸ')], ['other', L('Other reason', 'ಬೇರೆ ಕಾರಣ')]];
+      const lateRefund = upi ? L(`You paid ${P.money(o.total)} by UPI. The kitchen has started, so our team decides the refund and tells you, usually within a day.`, `ನೀವು UPI ಮೂಲಕ ${P.money(o.total)} ಪಾವತಿಸಿದ್ದೀರಿ. ಅಡುಗೆಮನೆ ಆರಂಭಿಸಿರುವುದರಿಂದ ಮರುಪಾವತಿಯನ್ನು ನಮ್ಮ ತಂಡ ನಿರ್ಧರಿಸಿ ತಿಳಿಸುತ್ತದೆ, ಸಾಮಾನ್ಯವಾಗಿ ಒಂದು ದಿನದೊಳಗೆ.`) : L('Cash on delivery: you pay nothing.', 'ತಲುಪಿದಾಗ ನಗದು: ನೀವು ಏನೂ ಪಾವತಿಸಬೇಕಿಲ್ಲ.');
+      if (s === 'late-done' || (s === 'done' && ctx.q.late)) return wrap(P.ui.success({ title: L(`Order #${o.no} cancelled`, `ಆರ್ಡರ್ #${o.no} ರದ್ದಾಗಿದೆ`), body: L(`${C.kName(o)}, the rider and our team have been told. You get one message about it.`, `${C.kName(o)}, ರೈಡರ್ ಮತ್ತು ನಮ್ಮ ತಂಡಕ್ಕೆ ತಿಳಿಸಲಾಗಿದೆ. ಇದರ ಬಗ್ಗೆ ನಿಮಗೆ ಒಂದು ಸಂದೇಶ ಬರುತ್ತದೆ.`), action: P.btn(L('Find something else', 'ಬೇರೆ ಏನಾದರೂ ಹುಡುಕಿ'), { href: ctx.href('customer/home'), icon: 'utensils' }) })
+        + P.banner('info', esc(lateRefund), { icon: upi ? 'indian-rupee' : 'banknote' }));
+      if (late && s !== 'race' && s !== 'already' && s !== 'other' && s !== 'done') {
+        const noReason = s === 'no-reason';
+        const pickedTxt = o.status === 'picked_up' ? `<p class="small muted mt-1">${L('The rider is already on the way. The rider is told to take the food back to the kitchen.', 'ರೈಡರ್ ಈಗಾಗಲೇ ದಾರಿಯಲ್ಲಿದ್ದಾರೆ. ಆಹಾರವನ್ನು ಅಡುಗೆಮನೆಗೆ ಹಿಂತಿರುಗಿಸಲು ರೈಡರ್‌ಗೆ ತಿಳಿಸಲಾಗುತ್ತದೆ.')}</p>` : '';
+        const err = noReason ? L('Choose a reason', 'ಕಾರಣ ಆರಿಸಿ') : '';
+        const opts = REASONS.map(([v, t]) => `<label class="radio-card"><input type="radio" name="reason" value="${v}" required data-msgs="${esc(JSON.stringify({ required: ['Choose a reason', 'ಕಾರಣ ಆರಿಸಿ'] }))}"><span class="radio"></span><span>${esc(t)}</span></label>`).join('');
+        const form = `<form class="card co-card stack" style="--g:10px" data-cancel-form data-validate="cancel" novalidate${P.tcAttr(s === 'accepted' ? 'TC-084' : null)}>${P.errSummary()}
+          <h3>${L('Cancel this order?', 'ಈ ಆರ್ಡರ್ ರದ್ದುಮಾಡಬೇಕೆ?')}</h3><p class="small muted">${L(`${C.kName(o)} has already accepted and may be cooking. You can still cancel; please tell us why.`, `${C.kName(o)} ಈಗಾಗಲೇ ಒಪ್ಪಿಕೊಂಡಿದೆ, ಅಡುಗೆ ಮಾಡುತ್ತಿರಬಹುದು. ಆದರೂ ರದ್ದುಮಾಡಬಹುದು; ಕಾರಣ ತಿಳಿಸಿ.`)}</p>${pickedTxt}
+          <div class="field${noReason ? ' invalid' : ''}"><span class="flabel">${L('Why are you cancelling?', 'ಏಕೆ ರದ್ದುಮಾಡುತ್ತಿದ್ದೀರಿ?')} <span class="req" aria-hidden="true">*</span></span><div class="stack" style="--g:6px" role="radiogroup">${opts}</div><span class="err-msg" role="alert">${ic('circle-alert')}<span>${esc(err)}</span></span></div>
+          ${P.banner('info', esc(lateRefund), { icon: upi ? 'indian-rupee' : 'banknote' })}
+          <div class="stack" style="--g:8px">${P.btn(L('Yes, cancel order', 'ಹೌದು, ಆರ್ಡರ್ ರದ್ದುಮಾಡಿ'), { kind: 'danger', block: true, lg: true, icon: 'ban', type: 'submit' })}${P.btn(L('Keep my order', 'ನನ್ನ ಆರ್ಡರ್ ಇರಲಿ'), { kind: 'secondary', block: true, href: back })}</div></form>`;
+        return wrap(C.mini(o) + form);
+      }
       if (s === 'race') return wrap(C.mini(o) + P.banner('warn', `<b>${L('The kitchen accepted at the same moment', 'ಅದೇ ಕ್ಷಣದಲ್ಲಿ ಅಡುಗೆಮನೆ ಒಪ್ಪಿಕೊಂಡಿತು')}</b><br>${L('The kitchen’s acceptance reached us first, so your cancel did not go through. Your order is Accepted, and the kitchen sees the same.', 'ಅಡುಗೆಮನೆಯ ಒಪ್ಪಿಗೆ ಮೊದಲು ತಲುಪಿತು, ಆದ್ದರಿಂದ ನಿಮ್ಮ ರದ್ದತಿ ಆಗಲಿಲ್ಲ. ನಿಮ್ಮ ಆರ್ಡರ್ ಒಪ್ಪಿಕೊಳ್ಳಲಾಗಿದೆ, ಅಡುಗೆಮನೆಯೂ ಅದನ್ನೇ ನೋಡುತ್ತದೆ.')}`, { tc: 'TC-088', icon: 'repeat' }) + callSup);
       if (s === 'already') return wrap(C.mini(o) + P.banner('info', `<b>${L('Order already cancelled', 'ಆರ್ಡರ್ ಈಗಾಗಲೇ ರದ್ದಾಗಿದೆ')}</b><br>${L(`You cancelled it at ${C.T(o, 2)}. This older screen was tapped again at ${C.T(o, 4)}: nothing changed and no second cancel was made.`, `ನೀವು ${C.T(o, 2)} ಕ್ಕೆ ರದ್ದುಮಾಡಿದ್ದೀರಿ. ಹಳೆಯ ಪರದೆಯಲ್ಲಿ ${C.T(o, 4)} ಕ್ಕೆ ಮತ್ತೆ ಒತ್ತಲಾಗಿದೆ: ಏನೂ ಬದಲಾಗಿಲ್ಲ, ಎರಡನೇ ರದ್ದತಿ ಇಲ್ಲ.`)}`, { tc: 'TC-460', icon: 'ban' }) + P.btn(L('View order', 'ಆರ್ಡರ್ ನೋಡಿ'), { href: back, kind: 'secondary', block: true }));
       const body = C.mini(o) + `<div class="card co-card"><h3>${L('Cancel this order?', 'ಈ ಆರ್ಡರ್ ರದ್ದುಮಾಡಬೇಕೆ?')}</h3><p class="small muted">${L('The kitchen has not accepted yet, so you can cancel now. The kitchen is told straight away.', 'ಅಡುಗೆಮನೆ ಇನ್ನೂ ಒಪ್ಪಿಲ್ಲ, ಆದ್ದರಿಂದ ಈಗ ರದ್ದುಮಾಡಬಹುದು. ಅಡುಗೆಮನೆಗೆ ತಕ್ಷಣ ತಿಳಿಸಲಾಗುತ್ತದೆ.')}</p><div class="mt-2">${P.banner('info', esc(refundTxt), { icon: upi ? 'indian-rupee' : 'banknote' })}</div></div>`;
@@ -658,6 +678,10 @@
       const btns = `<div class="stack" style="--g:8px">${P.btn(L('Yes, cancel order', 'ಹೌದು, ಆರ್ಡರ್ ರದ್ದುಮಾಡಿ'), { kind: 'danger', block: true, lg: true, icon: 'ban', attrs: 'data-to-state="done"' })}${P.btn(L('Keep my order', 'ನನ್ನ ಆರ್ಡರ್ ಇರಲಿ'), { kind: 'secondary', block: true, href: back })}</div>`;
       if (s === 'error') return wrap(P.banner('err', `<b>${L('Not cancelled yet', 'ಇನ್ನೂ ರದ್ದಾಗಿಲ್ಲ')}</b><br>${L('No internet. Your order is not cancelled. Try again, or call support.', 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಆರ್ಡರ್ ರದ್ದಾಗಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಸಹಾಯವಾಣಿಗೆ ಕರೆ ಮಾಡಿ.')}`) + body + btns);
       return wrap(body + btns);
+    },
+    mount(root, ctx) {
+      const f = root.querySelector('[data-cancel-form]'); if (!f) return;
+      P.validate(f, () => { location.hash = ctx.href('customer/cancel', { state: 'done', no: ctx.q.no || 1019, late: 1 }); });
     },
   });
 })();
@@ -961,6 +985,10 @@
         f.querySelector('[data-pin-txt]').textContent = inp.value;
         const fld = f.querySelector('[data-pinfield]'); fld.classList.remove('invalid');
       }));
+      // PIN codes are checked against the delivery city's range (Bengaluru in the test data: 560001 to 560299; ADR-054, DQ-21).
+      const pin = f.querySelector('input[name=pin]');
+      const syncPin = () => { const v = pin.value.trim(); pin.setCustomValidity(/^\d{6}$/.test(v) && !(+v >= 560001 && +v <= 560299) ? L('Unknown PIN code: Bengaluru PIN codes run from 560001 to 560299', 'ಗೊತ್ತಿಲ್ಲದ ಪಿನ್ ಕೋಡ್: ಬೆಂಗಳೂರು ಪಿನ್ ಕೋಡ್‌ಗಳು 560001 ರಿಂದ 560299') : ''); };
+      if (pin) { pin.addEventListener('input', syncPin); syncPin(); }
       C.wireVoice(f);
       P.validate(f, () => { location.hash = f.dataset.next; });
     },

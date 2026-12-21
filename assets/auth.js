@@ -13,6 +13,7 @@
     let d = s.replace(/[\s\-()]/g, '');
     if (d.startsWith('+91')) d = d.slice(3); else if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
     if (s.startsWith('0') && /^0[1-5]/.test(s.replace(/\s/g, '')) ) return { error: 'landline' };
+    if (/^0\d{2,4}[\s\-]\d/.test(s)) return { error: 'landline' };   // "080 4123 4567": an STD code, not 0 + a mobile (DQ-40, CUS-048)
     if (!/^[6-9]\d{9}$/.test(d)) return { error: 'invalid' };
     return { phone: d };
   };
