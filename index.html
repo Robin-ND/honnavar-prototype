@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Honnavar Food Delivery: clickable prototype</title>
+<link rel="stylesheet" href="assets/tokens.css">
+<style>
+  body { margin: 0; background: var(--page, #fbf6ef); color: var(--ink, #2b1b12); font-family: var(--font, "Anek Kannada", system-ui, sans-serif); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 48px 24px 64px; }
+  header { display: flex; align-items: center; gap: 14px; }
+  header svg { width: 48px; height: 48px; }
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--tile-700, #9c3512); }
+  h1 { font-size: 38px; line-height: 1.15; margin: 6px 0 10px; font-weight: 800; }
+  .lead { font-size: 18px; color: var(--ink-2, #5a4636); max-width: 760px; line-height: 1.5; }
+  .apps { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-top: 32px; }
+  .app { display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 20px; padding: 22px; text-decoration: none; color: inherit; box-shadow: 0 1px 2px rgb(92 52 24 / .08), 0 8px 24px -12px rgb(92 40 12 / .25); transition: transform .15s; }
+  .app:hover { transform: translateY(-2px); }
+  .app h2 { margin: 0; font-size: 22px; }
+  .app p { margin: 0; color: var(--ink-2, #5a4636); line-height: 1.45; flex: 1; }
+  .dev { align-self: flex-start; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--sea-50, #e8f4f2); color: var(--sea-700, #0b5a54); }
+  .go { font-weight: 750; color: var(--tile-700, #9c3512); }
+  h3 { font-size: 22px; margin: 44px 0 6px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 16px; overflow: hidden; margin-top: 12px; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid #f0e6da; font-size: 15px; }
+  th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3, #8a7462); background: #fdf9f4; }
+  ul { line-height: 1.7; color: var(--ink-2, #5a4636); padding-left: 20px; }
+  .note { font-size: 14px; color: var(--ink-3, #8a7462); margin-top: 36px; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#b8461a"/><path d="M9 19.5c0-4 3.1-7.2 7-7.2s7 3.2 7 7.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M7 20.5h18" stroke="#f2a541" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="9.3" r="1.6" fill="#f2a541"/></svg>
+      <div><div class="eyebrow">Honnavar Food Delivery</div></div></header>
+    <h1>Clickable prototype</h1>
+    <p class="lead">Four apps, in English and Kannada, on phone, tablet and web. Click through every screen, or pick a screen and its state (with data, empty, loading, error, success) from the bar at the top.</p>
+    <div class="apps">
+      <a class="app" href="customer.html">
+        <span class="dev">Mobile</span>
+        <h2>Customer app</h2>
+        <p>Browse kitchens and menus, share location, fill a cart, sign in, check out, track the order, rate it and manage addresses and the account.</p>
+        <span class="go">Open Customer app →</span>
+      </a>
+      <a class="app" href="restaurant.html">
+        <span class="dev">Tablet</span>
+        <h2>Restaurant app</h2>
+        <p>New orders with a loud alert, accept or reject, preparing and ready, menu and prices, opening hours, today’s orders and weekly payouts.</p>
+        <span class="go">Open Restaurant app →</span>
+      </a>
+      <a class="app" href="rider.html">
+        <span class="dev">Mobile</span>
+        <h2>Rider app</h2>
+        <p>Go online, take assigned jobs, pick up, deliver with the customer’s code, could-not-deliver, cash collected, handover and earnings.</p>
+        <span class="go">Open Rider app →</span>
+      </a>
+      <a class="app" href="operator.html">
+        <span class="dev">Web</span>
+        <h2>Operator console</h2>
+        <p>Live order board, rider assignment, phone orders, restaurant onboarding, riders, zones and fees, refunds and complaints, settlements and reports.</p>
+        <span class="go">Open Operator console →</span>
+      </a>
+    </div>
+    <h3>Demo sign-ins</h3>
+    <p class="lead" style="font-size:16px">The code is <b>123456</b> for every number. The customer app can be browsed without signing in.</p>
+    <table><thead><tr><th>App</th><th>Existing user</th><th>New user (first sign-in)</th></tr></thead><tbody>
+<tr><td>Customer app</td><td>9000002100 · Ganapati Hegde</td><td>9000002190 · new customer</td></tr>
+<tr><td>Restaurant app</td><td>9000000301 · Ganesh, Nagvekar's Restaurant</td><td>9000000309 · Vanita, Sharavathi Home Meals</td></tr>
+<tr><td>Rider app</td><td>9000000201 · Ravi Naik</td><td>9000000210 · Kiran Naik</td></tr>
+<tr><td>Operator console</td><td>9000000001 · Operations Admin</td><td>9000000002 · Divya Shet</td></tr>
+    </tbody></table>
+    <h3>Good to know</h3>
+    <ul>
+      <li>This is a prototype: no real orders, payments, messages or locations are used, and nothing leaves your browser.</li>
+      <li>The browser remembers your choices (sign-in, location, cart). To start fresh, open the link in a private window.</li>
+      <li>Use the device buttons at the top to see the same screen on mobile, tablet and web, and ಕನ್ನಡ / English to switch language.</li>
+    </ul>
+  </div>
+</body>
+</html>
