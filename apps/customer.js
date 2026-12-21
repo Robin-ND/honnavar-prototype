@@ -490,7 +490,7 @@
     let deliver;
     if (o.noAddr) deliver = dl('locate-off', L('Location not set', 'ಸ್ಥಳ ಹೊಂದಿಸಿಲ್ಲ'));
     else if (o.fresh) {
-      deliver = dl(P.who.cplace === 'gps' || P.who.cplaceNow ? 'locate-fixed' : 'map-pin', P.placeLine(), ctx.href('customer/location', { state: 'denied' }));
+      deliver = dl(P.who.cplaceOut ? 'map-pin-off' : P.who.cplace === 'gps' || P.who.cplaceNow ? 'locate-fixed' : 'map-pin', P.placeLine(), ctx.href('customer/location', { state: 'denied' }));
     } else deliver = dl('map-pin', `${lbl(a)} · ${a.landmark || addrLine(a)}`, ctx.href('customer/addresses', { pick: 1 }));
     return `<div class="cu-head">${deliver}${searchForm(ctx, '', { home: true })}</div>`;
   }
@@ -549,7 +549,14 @@
       // First open: the phone asks for location over the landing page; refusing opens manual entry.
       if (askLoc) return out(`${head}<p class="cu-finding" role="status"><span class="cu-spin" aria-hidden="true"></span>${esc(L('Waiting for your location…', 'ನಿಮ್ಮ ಸ್ಥಳಕ್ಕಾಗಿ ಕಾಯುತ್ತಿದ್ದೇವೆ…'))}</p>${P.ui.loading('list', 4)}`,
         LOC.step === 'manual' ? P.ui.sheet(`<div class="stack" style="--g:12px">${P.locManual({ sheet: true, value: LOC.place === 'pin' ? '' : LOC.place })}</div>`)
-          : LOC.step === 'confirm' ? P.ui.sheet(P.locConfirm(LOC.place)) : P.locDialog());
+          : LOC.step === 'confirm' ? P.ui.sheet(P.locConfirm(LOC.place)) : LOC.step === 'outside' ? P.ui.sheet(P.locOutside(LOC.place)) : P.locDialog());
+      // A place outside every delivery area (typed by a guest or new customer): nothing can be ordered (TC-020).
+      if (own && P.who.cplaceOut && s !== 'loading') {
+        const c = P.placeCheck(P.who.cplace), where = c.area ? `${c.area} (${c.pin})` : c.pin || P.who.cplace;
+        return out(`${head}${P.ui.empty({ icon: 'map-pin-off', tc: 'TC-020', title: L('No restaurants deliver here yet', 'ಇಲ್ಲಿಗೆ ಇನ್ನೂ ಯಾವ ರೆಸ್ಟೋರೆಂಟ್ ತಲುಪಿಸುವುದಿಲ್ಲ'),
+          body: esc(L(`${where} is outside every delivery area, so nothing can be ordered here. We deliver in Koramangala, HSR Layout, Indiranagar and BTM Layout.`, `${where} ಯಾವುದೇ ಡೆಲಿವರಿ ವಲಯದಲ್ಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಇಲ್ಲಿಗೆ ಆರ್ಡರ್ ಮಾಡಲಾಗದು. ಕೋರಮಂಗಲ, ಎಚ್‌ಎಸ್‌ಆರ್ ಲೇಔಟ್, ಇಂದಿರಾನಗರ ಮತ್ತು ಬಿಟಿಎಂ ಲೇಔಟ್‌ನಲ್ಲಿ ತಲುಪಿಸುತ್ತೇವೆ.`)),
+          action: P.btn(L('Change the area', 'ಪ್ರದೇಶ ಬದಲಿಸಿ'), { href: ctx.href('customer/location', { state: 'denied' }), icon: 'map-pin', lg: true }) })}`);
+      }
       if (s === 'loading' && ctx.boot) return out(`${head}<p class="cu-finding" role="status"><span class="cu-spin" aria-hidden="true"></span>${esc(L('Finding kitchens near you…', 'ನಿಮ್ಮ ಹತ್ತಿರದ ಅಡುಗೆಮನೆಗಳನ್ನು ಹುಡುಕುತ್ತಿದ್ದೇವೆ…'))}</p>${P.ui.loading('list', 4)}`);
       if (s === 'loading') return out(`${head}${P.ui.loading('list', 4)}<p class="cu-list-end"${P.tcAttr('TC-269')}>${esc(L('Loading kitchens on a 3G connection: names first, photos after. Target: under 5 seconds (to confirm).', '3G ಸಂಪರ್ಕದಲ್ಲಿ ಅಡುಗೆಮನೆಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ: ಮೊದಲು ಹೆಸರು, ನಂತರ ಫೋಟೋ. ಗುರಿ: 5 ಸೆಕೆಂಡ್ ಒಳಗೆ (ದೃಢೀಕರಿಸಬೇಕು).'))}</p>`);
       if (s === 'error') return out(`${head}${P.ui.error({ title: L('Could not load kitchens', 'ಅಡುಗೆಮನೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ') })}`);
@@ -584,7 +591,7 @@
     },
     mount(root, ctx) {
       wireSearchForms(root, ctx);
-      if (!root.querySelector('[data-perm], [data-area-form], [data-confirm]')) return;
+      if (!root.querySelector('[data-perm], [data-area-form], [data-confirm], [data-out]')) return;
       const set = (pl, o) => { P.setPlace(pl, o); LOC.step = 'ask'; LOC.place = ''; P.booting.customer = true; P.render(); };
       P.wireLoc(root, {
         place: (pl, perm) => set(pl, { perm }),
@@ -592,6 +599,8 @@
         manual: (pl) => { LOC.step = 'confirm'; LOC.place = pl; P.render(); },
         confirm: (k) => set(LOC.place, { now: k === 'current' }),
         edit: () => { LOC.step = 'manual'; P.render(); },
+        outside: (pl) => { LOC.step = 'outside'; LOC.place = pl; P.render(); },
+        browse: () => set(LOC.place, { out: true }),
       });
     },
   });

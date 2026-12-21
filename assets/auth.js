@@ -345,6 +345,25 @@
     ${P.btn(L('Yes, I am here now', 'ಹೌದು, ನಾನು ಈಗ ಇಲ್ಲೇ ಇದ್ದೇನೆ'), { block: true, lg: true, icon: 'locate-fixed', attrs: 'data-confirm="current"' })}
     ${P.btn(L('No, but deliver here', 'ಇಲ್ಲ, ಆದರೆ ಇಲ್ಲಿಗೆ ತಲುಪಿಸಿ'), { kind: 'secondary', block: true, icon: 'map-pin', attrs: 'data-confirm="other"' })}
     ${P.btn(L('Change the place', 'ಸ್ಥಳ ಬದಲಿಸಿ'), { kind: 'ghost', block: true, attrs: 'data-confirm="edit"' })}</div>`;
+  // Delivery zones (operator console ZON-001 to ZON-004) cover the PIN codes of the dataset's addresses.
+  // PIN codes from the test cases that are outside every zone: 560100 Electronic City (TC-020, TC-202,
+  // TC-636), 560078 JP Nagar (TC-486), 560037 Marathahalli (TC-487). Any other PIN code is outside too.
+  const PIN_IN = new Set(['560030', '560034', '560038', '560047', '560068', '560071', '560076', '560095', '560102', '560103']);
+  const OUT_AREA = { 560100: 'Electronic City', 560078: 'JP Nagar', 560037: 'Marathahalli' };
+  P.placeCheck = (txt) => {
+    const t = String(txt || '').toLowerCase(), pin = (t.match(/\b\d{6}\b/) || [])[0];
+    if (pin) return PIN_IN.has(pin) ? { ok: true } : { ok: false, pin, area: OUT_AREA[pin] || '' };
+    for (const [p, a] of Object.entries(OUT_AREA)) if (t.includes(a.toLowerCase())) return { ok: false, pin: p, area: a };
+    return { ok: true };
+  };
+  P.locOutside = (pl) => {
+    const c = P.placeCheck(pl), where = c.area ? `${c.area} (${c.pin})` : c.pin || pl;
+    return `<div class="stack" style="--g:12px"${P.tcAttr('TC-020')}><span class="loc-out-ic">${ic('map-pin-off')}</span>
+      <h2 class="modal-h">${esc(L(`We don’t deliver to ${where} yet`, `${where} ಗೆ ಇನ್ನೂ ಡೆಲಿವರಿ ಇಲ್ಲ`))}</h2>
+      <p class="muted">${esc(L('No kitchen delivers to this area, so orders can’t be placed here. We deliver in Koramangala, HSR Layout, Indiranagar and BTM Layout.', 'ಈ ಪ್ರದೇಶಕ್ಕೆ ಯಾವ ಅಡುಗೆಮನೆಯೂ ತಲುಪಿಸುವುದಿಲ್ಲ, ಆದ್ದರಿಂದ ಇಲ್ಲಿ ಆರ್ಡರ್ ಮಾಡಲಾಗದು. ಕೋರಮಂಗಲ, ಎಚ್‌ಎಸ್‌ಆರ್ ಲೇಔಟ್, ಇಂದಿರಾನಗರ ಮತ್ತು ಬಿಟಿಎಂ ಲೇಔಟ್‌ನಲ್ಲಿ ತಲುಪಿಸುತ್ತೇವೆ.'))}</p>
+      ${P.btn(L('Enter another area or PIN', 'ಬೇರೆ ಪ್ರದೇಶ ಅಥವಾ ಪಿನ್ ನಮೂದಿಸಿ'), { block: true, lg: true, icon: 'search', attrs: 'data-out="edit"' })}
+      ${P.btn(L('Look around anyway', 'ಹಾಗೆಯೇ ನೋಡಿ'), { kind: 'secondary', block: true, attrs: 'data-out="browse"' })}</div>`;
+  };
   // Deliver-to line on home for a guest or new customer.
   P.placeLine = () => {
     const pl = P.who.cplace;
@@ -359,11 +378,19 @@
     }));
     root.querySelectorAll('[data-loc]').forEach((b) => b.addEventListener('click', () => (b.dataset.loc === 'pin' ? h.manual('pin') : h.place('', 'skip'))));
     root.querySelectorAll('[data-confirm]').forEach((b) => b.addEventListener('click', () => (b.dataset.confirm === 'edit' ? h.edit() : h.confirm(b.dataset.confirm))));
-    const f = root.querySelector('[data-area-form]'); if (f) P.validate(f, (v) => h.manual(v.area.trim()));
+    root.querySelectorAll('[data-out]').forEach((b) => b.addEventListener('click', () => (b.dataset.out === 'edit' ? h.edit() : h.browse())));
+    const f = root.querySelector('[data-area-form]');
+    if (f) {
+      // Digits only must be a 6-digit PIN code.
+      const inp = f.querySelector('input[name=area]');
+      const setV = () => inp.setCustomValidity(/^\s*\d+\s*$/.test(inp.value) && !/^\s*\d{6}\s*$/.test(inp.value) ? L('Enter a 6-digit PIN code', '6 ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ') : '');
+      inp.addEventListener('input', setV); setV();
+      P.validate(f, (v) => { const pl = v.area.trim(); if (P.placeCheck(pl).ok) h.manual(pl); else h.outside(pl); });
+    }
   };
   // Remembered on this phone. locNow: answered since the last sign-in or sign-out.
   P.setPlace = (place, o = {}) => {
-    Object.assign(P.who, { cplace: place, cplaceNow: place === 'gps' || !!o.now, locAsked: true, locNow: true });
+    Object.assign(P.who, { cplace: place, cplaceNow: place === 'gps' || !!o.now, cplaceOut: !!o.out, locAsked: true, locNow: true });
     if (o.perm) P.who.locPerm = o.perm;
     P.saveWho();
   };
@@ -380,12 +407,14 @@
       { id: 'denied', label: 'Refused: enter it yourself', kind: 'edge', tcs: ['TC-021'] },
       { id: 'invalid', label: 'Area left empty', kind: 'validation', tcs: [] },
       { id: 'confirm', label: 'Is this your current location?', kind: 'data', tcs: [] },
+      { id: 'outside', label: 'PIN outside the delivery areas', kind: 'edge', tcs: ['TC-020'] },
     ],
     render(ctx) {
       const s = ctx.state;
       const bg = () => `<div class="perm-bg">${P.shell(ctx, { noTabs: true, body: `<div class="p stack" style="--g:16px;max-width:520px;margin:0 auto">${P.ui.loading('list', 3)}</div>` })}</div>`;
       if (s === 'ask') return bg() + P.locDialog();
       if (s === 'confirm') return bg() + P.ui.sheet(P.locConfirm(ctx.q.place || 'Koramangala 5th Block'));
+      if (s === 'outside') return bg() + P.ui.sheet(P.locOutside(ctx.q.place || '560100'));
       const inv = s === 'invalid';
       const body = `<div class="p stack" style="--g:16px;max-width:520px;margin:0 auto"${P.tcAttr(inv ? null : 'TC-021')}>${P.locManual({ invalid: inv, value: ctx.q.place })}</div>`;
       return P.shell(ctx, { title: L('Where should we deliver?', 'ಎಲ್ಲಿಗೆ ತಲುಪಿಸಬೇಕು?'), back: ctx.href('customer/home'), body, noTabs: true });
@@ -403,6 +432,8 @@
         manual: (pl) => P.go('customer/location', { ...keep, state: 'confirm', place: pl }),
         confirm: (k) => done(ctx.q.place || 'Koramangala 5th Block', { now: k === 'current' }),
         edit: () => P.go('customer/location', { ...keep, state: 'denied', place: ctx.q.place === 'pin' ? '' : ctx.q.place }),
+        outside: (pl) => P.go('customer/location', { ...keep, state: 'outside', place: pl }),
+        browse: () => done(ctx.q.place || '560100', { out: true }),
       });
     },
   });

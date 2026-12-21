@@ -325,3 +325,6 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .perm .opts button.deny { background: transparent; color: var(--ink-2); }
 .demo-users { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .demo-users .chip .face small { font-weight: 600; color: var(--ink-3); margin-left: 4px; }
+
+.loc-out-ic { width: 56px; height: 56px; margin: 4px auto 0; border-radius: 50%; display: grid; place-items: center; background: var(--danger-bg); color: var(--danger); }
+.loc-out-ic .lucide { width: 28px; height: 28px; }
