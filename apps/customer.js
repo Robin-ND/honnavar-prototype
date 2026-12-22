@@ -25,6 +25,11 @@
   .cu-h:lang(kn) { font-size: 23px; line-height: var(--lh-tight-kn); letter-spacing: 0; }
   .cu-h em { font-style: normal; color: var(--tile-600); }
   .cu-search .input { padding-right: 4px; }
+  .cu-qbox { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+  .cu-qbox input { position: relative; z-index: 1; width: 100%; padding: 0; -webkit-appearance: none; appearance: none; }
+  .cu-ghost { position: absolute; inset: 0; display: flex; align-items: center; white-space: pre; overflow: hidden; font-size: 16px; pointer-events: none; }
+  .cu-ghost .t { color: transparent; }
+  .cu-ghost .g { color: var(--ink-3); opacity: .75; }
   .cu-go { width: 44px; height: 44px; border-radius: 12px; border: 0; flex: none; background: var(--tile-600); display: grid; place-items: center; }
   .cu-go .lucide, .input .cu-go .lucide { color: #fff; }
   .cu-filters { margin-top: 6px; }
@@ -494,9 +499,12 @@
     } else deliver = dl('map-pin', `${lbl(a)} · ${a.landmark || addrLine(a)}`, ctx.href('customer/addresses', { pick: 1 }));
     return `<div class="cu-head">${deliver}${searchForm(ctx, '', { home: true })}</div>`;
   }
+  // The box shows the rest of the likely word in grey behind the typed text (22 Dec): "bir" shows "yani".
+  // Space, Tab or → takes the whole word.
   function searchForm(ctx, value, o = {}) {
+    const g = o.ghost ? predict(value) : '';
     return `<form class="cu-search" role="search" data-search${P.tcAttr(o.tc)}><label class="sr-only" for="cu-q">${esc(L('Search kitchens and dishes', 'ಅಡುಗೆಮನೆ ಮತ್ತು ಖಾದ್ಯ ಹುಡುಕಿ'))}</label>
-      <div class="input ${o.focus ? 'focus' : ''}">${ic('search')}<input id="cu-q" name="q" type="search" value="${esc(value)}" maxlength="80" autocomplete="off" placeholder="${esc(L('For example: neer dose', 'ಉದಾಹರಣೆಗೆ: ನೀರ್ ದೋಸೆ'))}"><button class="cu-go" type="submit" aria-label="${esc(L('Search', 'ಹುಡುಕಿ'))}">${ic('arrow-right')}</button></div></form>`;
+      <div class="input ${o.focus ? 'focus' : ''}">${ic('search')}<span class="cu-qbox"><span class="cu-ghost" aria-hidden="true"${P.tcAttr(g ? o.tcGhost : null)}><span class="t">${esc(value)}</span><span class="g">${esc(g)}</span></span><input id="cu-q" name="q" type="search" value="${esc(value)}" maxlength="80" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${esc(L('For example: neer dose', 'ಉದಾಹರಣೆಗೆ: ನೀರ್ ದೋಸೆ'))}"></span><button class="cu-go" type="submit" aria-label="${esc(L('Search', 'ಹುಡುಕಿ'))}">${ic('arrow-right')}</button></div></form>`;
   }
   // One short row of filters (18 Dec review): veg / non-veg and home kitchens. "Open now" and "Pure veg"
   // are not filters any more: closed kitchens are already last and greyed, and pure-veg places carry a badge.
@@ -653,6 +661,34 @@
     const r = searchAll(q0, { namesOnly: true });
     return r.dishes.concat(r.closeDishes).filter((x) => x.k.key === k.key).map((x) => x.d.key);
   }
+  // Inline prediction: dish and kitchen names and their words, the most used first ("biryani" is in many dish names).
+  let VOCAB = null;
+  function vocab() {
+    if (VOCAB) return VOCAB;
+    const n = new Map(), add = (t, w) => { if (t && [...t].length >= 3 && !/\d/.test(t)) n.set(t, (n.get(t) || 0) + w); };
+    const take = (name, w) => {
+      if (!name) return;
+      const s = norm(name).toLowerCase().replace(/\s*\([^)]*\)/g, '').trim();   // "Neer Dose (3 pcs)" predicts as "neer dose"
+      add(s, w);
+      s.split(/\s+/).forEach((x) => add(x.replace(/^[^\p{L}\p{M}]+|[^\p{L}\p{M}]+$/gu, ''), 1));
+    };
+    D.kitchens.filter((k) => k.status === 'active').forEach((k) => { take(k.name.en, 2); take(k.name.kn, 2); P.dishes(k.key).forEach((d) => { take(d.name.en, 1); take(d.name.kn, 1); }); });
+    VOCAB = [...n].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length).map((x) => x[0]);
+    return VOCAB;
+  }
+  // The rest of the likely word or name for what is typed ('' when nothing fits). After a space only a whole
+  // name can be guessed: "neer " → "dose".
+  function predict(raw) {
+    const t = norm(raw || '');
+    if (!t.trim() || [...t.trim()].length < 2) return '';
+    const low = t.toLowerCase(), V = vocab();
+    const whole = V.find((v) => v.length > low.trimStart().length && v.startsWith(low.trimStart()));
+    if (whole) return whole.slice(low.trimStart().length);
+    const last = low.split(/\s+/).pop();
+    if ([...last].length < 2) return '';
+    const w = V.find((v) => !/\s/.test(v) && v.length > last.length && v.startsWith(last));
+    return w ? w.slice(last.length) : '';
+  }
   function mark(text, q) {
     const t = String(text), i = q ? t.toLowerCase().indexOf(norm(q).toLowerCase()) : -1;
     return i < 0 ? esc(t) : `${esc(t.slice(0, i))}<b>${esc(t.slice(i, i + q.length))}</b>${esc(t.slice(i + q.length))}`;
@@ -667,14 +703,6 @@
     return `<a class="cu-hit" href="${ctx.href('customer/kitchen', { k: k.key })}"${P.tcAttr(o.tc)}><span class="th ${h.open ? '' : 'closed'}">${img(k.image)}</span>
       <span class="tx"><span class="nm"><span>${mark(nm(k.name), o.q)}</span></span><span class="sb">${esc(L(t.en, t.kn))} · ${h.open ? esc(L('Open now', 'ಈಗ ತೆರೆದಿದೆ')) : esc(openTxt(h))}</span></span>${ic('chevron-right', 'chev')}</a>`;
   }
-  function suggestHtml(ctx, q, o = {}) {
-    const r = searchAll(q, { namesOnly: true, veg: o.veg });
-    if (r.skipped) return '';
-    const ks = r.kitchens.concat(r.closeKitchens).slice(0, 3), ds = r.dishes.concat(r.closeDishes).slice(0, 4);
-    const all = `<a class="cu-hit all" href="${ctx.href('customer/search', { state: 'results', q, veg: o.veg ? 1 : '' })}"><span class="th" style="display:grid;place-items:center;background:none">${ic('search')}</span><span class="tx">${esc(L(`Search for “${q}”`, `“${q}” ಹುಡುಕಿ`))}</span>${ic('arrow-right', 'chev')}</a>`;
-    if (!ks.length && !ds.length) return `<div class="card cu-sugg"${P.tcAttr(o.tc)}><p class="small muted" style="padding:10px 16px">${esc(L('No suggestions yet', 'ಇನ್ನೂ ಸಲಹೆಗಳಿಲ್ಲ'))}</p>${all}</div>`;
-    return `<div class="card cu-sugg" role="listbox"${P.tcAttr(o.tc)}>${ks.length ? `<h4>${esc(L('Kitchens', 'ಅಡುಗೆಮನೆಗಳು'))}</h4>${ks.map((k) => kitchenHit(ctx, k, { q })).join('')}` : ''}${ds.length ? `<h4>${esc(L('Dishes', 'ಖಾದ್ಯಗಳು'))}</h4>${ds.map((x) => dishHit(ctx, x, { q })).join('')}` : ''}${all}</div>`;
-  }
   function resultsHtml(ctx, r, o = {}) {
     if (r.skipped === 'short') return P.banner('info', esc(L('Type at least 2 letters to search.', 'ಹುಡುಕಲು ಕನಿಷ್ಠ 2 ಅಕ್ಷರ ಟೈಪ್ ಮಾಡಿ.')), { icon: 'keyboard' });
     if (r.skipped === 'long') return P.banner('info', esc(L('Searches can be up to 80 characters.', 'ಹುಡುಕಾಟ 80 ಅಕ್ಷರಗಳವರೆಗೆ.')), { icon: 'keyboard' });
@@ -686,12 +714,49 @@
       ${r.kitchens.length ? `${sech(ic('store'), L(`Kitchens (${r.kitchens.length})`, `ಅಡುಗೆಮನೆಗಳು (${r.kitchens.length})`))}<div class="card cu-klist in two">${r.kitchens.map((k) => krow(ctx, k, { at: o.at, tcOpen: o.tcOpen })).join('')}</div>` : ''}
       ${close ? `${exactNone ? P.banner('info', esc(L(`No exact match for “${r.q}”. Did you mean one of these?`, `“${r.q}” ಗೆ ನಿಖರ ಹೊಂದಾಣಿಕೆ ಇಲ್ಲ. ಇವುಗಳಲ್ಲಿ ಒಂದೇ?`)), { icon: 'sparkles', tc: o.tcClose }) : ''}${sech(ic('sparkles'), L(`Close matches (${close})`, `ಹತ್ತಿರದ ಹೊಂದಾಣಿಕೆಗಳು (${close})`))}<div class="card"${P.tcAttr(exactNone ? null : o.tcClose)}>${(r.closeKitchens || []).map((k) => kitchenHit(ctx, k, { at: o.at })).join('')}${(r.closeDishes || []).map((x) => dishHit(ctx, x, { q: r.q, at: o.at })).join('')}</div>` : ''}</div>`;
   }
+  // What the search page shows for the text in the box; it changes with every letter typed (22 Dec).
+  const nothingFor = (ctx, q) => P.ui.empty({ icon: 'search-x', title: L(`Nothing found for “${q}”`, `“${q}” ಗೆ ಏನೂ ಸಿಗಲಿಲ್ಲ`), body: esc(L('Try another dish or kitchen name, such as dosa or biryani.', 'ಬೇರೆ ಖಾದ್ಯ ಅಥವಾ ಅಡುಗೆಮನೆ ಹೆಸರು ಪ್ರಯತ್ನಿಸಿ, ಉದಾ: ದೋಸೆ, ಬಿರಿಯಾನಿ.')), action: P.btn(L('See all kitchens', 'ಎಲ್ಲಾ ಅಡುಗೆಮನೆ ನೋಡಿ'), { href: ctx.href('customer/home'), kind: 'secondary' }) });
+  function liveHtml(ctx, q, o = {}) {
+    if (!norm(q).trim()) return tries(ctx);
+    return resultsHtml(ctx, searchAll(q, { veg: o.veg }), { tc: o.tc, tcClose: o.tcClose }) || nothingFor(ctx, norm(q).trim());
+  }
+  let focusSearch = false;   // set when typing on home opens the search page, so the box keeps the cursor
   function wireSearchForms(root, ctx) {
     root.querySelectorAll('form[data-search]').forEach((f) => {
-      const inp = f.querySelector('input');
-      f.addEventListener('submit', (e) => { e.preventDefault(); location.hash = ctx.href('customer/search', { state: 'results', q: inp.value, veg: ctx.q.veg }); });
-      const box = root.querySelector('[data-sugg]');
-      if (box) inp.addEventListener('input', () => { box.innerHTML = inp.value.trim() ? suggestHtml(ctx, inp.value, { veg: !!ctx.q.veg }) : tries(ctx); P.render.wire?.(box); });
+      const inp = f.querySelector('input'), ghost = f.querySelector('.cu-ghost'), live = root.querySelector('[data-live]');
+      const veg = !!ctx.q.veg;
+      f.addEventListener('submit', (e) => { e.preventDefault(); location.hash = ctx.href('customer/search', { state: 'results', q: inp.value, veg: veg ? 1 : '' }); });
+      // Home: the first letter opens the search page with what was typed.
+      if (!live) {
+        inp.addEventListener('input', () => { if (!inp.value.trim()) return; focusSearch = true; location.hash = ctx.href('customer/search', { state: 'start', q: inp.value }); });
+        return;
+      }
+      let prev = inp.value, g = '';
+      const atEnd = () => inp.selectionStart === inp.value.length && inp.selectionEnd === inp.value.length;
+      const showGhost = () => {
+        g = document.activeElement === inp && !atEnd() ? '' : predict(inp.value);
+        ghost.firstChild.textContent = inp.value; ghost.lastChild.textContent = g;
+        ghost.style.visibility = g && inp.scrollWidth <= inp.clientWidth + 1 ? '' : 'hidden';
+      };
+      const update = () => {
+        live.innerHTML = liveHtml(ctx, inp.value, { veg, tc: 'TC-350' });
+        root.querySelectorAll('[data-seg]').forEach((b) => { b.dataset.go = ctx.href('customer/search', { state: ctx.state === 'veg' ? (b.dataset.seg === 'veg' ? 'veg' : 'results') : ctx.state, q: inp.value, veg: b.dataset.seg === 'veg' ? 1 : '' }); });
+        try { history.replaceState(null, '', ctx.href('customer/search', { state: ['start', 'normal'].includes(ctx.state) ? ctx.state : 'start', q: inp.value, veg: veg ? 1 : '' })); } catch (e) { /* file pages in some browsers */ }
+      };
+      const accept = (extra) => { if (!g) return false; inp.value = prev + g + extra; prev = inp.value; inp.setSelectionRange(inp.value.length, inp.value.length); showGhost(); update(); return true; };
+      inp.addEventListener('input', () => {
+        // Space while a word is half typed takes the whole word (works with phone keyboards, which send no key
+        // code). After a finished word Space is just a space, so "chicken 65" can still be typed.
+        if (g && inp.value === prev + ' ' && !/^\s/.test(g) && !/\s$/.test(prev)) { accept(' '); return; }
+        prev = inp.value; showGhost(); update();
+      });
+      inp.addEventListener('keydown', (e) => {
+        if ((e.key === 'Tab' && !e.shiftKey) || (e.key === 'ArrowRight' && atEnd())) { if (accept('')) e.preventDefault(); }
+      });
+      ['click', 'keyup', 'focus', 'blur'].forEach((ev) => inp.addEventListener(ev, showGhost));
+      inp.addEventListener('scroll', showGhost);
+      if (focusSearch) { focusSearch = false; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      showGhost();
     });
   }
   const tries = (ctx) => `<div class="stack" style="--g:8px"><div class="eyebrow">${esc(L('Try', 'ಪ್ರಯತ್ನಿಸಿ'))}</div><div class="cu-tries">${['neer dose', 'biryani', 'ಮೀನು', 'Prameela', 'holige'].map((t) => `<a class="chip" href="${ctx.href('customer/search', { state: 'results', q: t })}"><span class="face">${ic('search')}${esc(t)}</span></a>`).join('')}</div></div>`;
@@ -701,7 +766,7 @@
     title: ['Search kitchens and dishes', 'ಅಡುಗೆಮನೆ ಮತ್ತು ಖಾದ್ಯ ಹುಡುಕಿ'], roles: ['Customer', 'Not signed in'], next: ['customer/kitchen'],
     states: [
       { id: 'start', label: 'Search box', kind: 'normal', tcs: [] },
-      { id: 'normal', label: 'Suggestions while typing', kind: 'data', tcs: ['TC-350'] },
+      { id: 'normal', label: 'Results while typing', kind: 'data', tcs: ['TC-350'] },
       { id: 'results', label: 'Results', kind: 'data', tcs: ['TC-350', 'TC-356'] },
       { id: 'kannada', label: 'Search in Kannada', kind: 'edge', tcs: ['TC-022', 'TC-357', 'TC-361', 'TC-365'] },
       { id: 'veg', label: 'Veg only: chicken', kind: 'edge', tcs: ['TC-362'] },
@@ -714,16 +779,16 @@
     ],
     render(ctx) {
       const s = ctx.state;
-      const DEF = { start: '', normal: 'pr', results: 'dosa', fuzzy: 'biriyani', kannada: 'ಮೀನು', veg: 'chicken', closed: 'Nagvekar', none: 'pizza', limits: 't', loading: 'biryani', error: 'biryani' };
+      const DEF = { start: '', normal: 'bir', results: 'dosa', fuzzy: 'biriyani', kannada: 'ಮೀನು', veg: 'chicken', closed: 'Nagvekar', none: 'pizza', limits: 't', loading: 'biryani', error: 'biryani' };
       const q = ['start', 'normal', 'results'].includes(s) && ctx.q.q != null ? ctx.q.q : DEF[s];
       const veg = s === 'veg' || !!ctx.q.veg;
       const at = s === 'closed' ? { day: 4, t: '16:00' } : NOW;
       const vegSeg = `<div class="dishfilter" style="padding:0"><span class="lbl">${esc(L('Dishes', 'ಖಾದ್ಯಗಳು'))}</span><div class="seg" role="radiogroup">
-        <button type="button" role="radio" aria-checked="${!veg}" data-go="${ctx.href('customer/search', { state: s === 'veg' ? 'results' : s, q })}">${esc(L('All', 'ಎಲ್ಲಾ'))}</button>
-        <button type="button" role="radio" aria-checked="${veg}" data-go="${ctx.href('customer/search', { state: s === 'veg' ? 'veg' : s, q, veg: 1 })}"${P.tcAttr(s === 'veg' ? 'TC-362' : null)}>${P.vmark(true)}${esc(L('Veg only', 'ಸಸ್ಯಾಹಾರ ಮಾತ್ರ'))}</button></div></div>`;
+        <button type="button" role="radio" aria-checked="${!veg}" data-seg="all" data-go="${ctx.href('customer/search', { state: s === 'veg' ? 'results' : s, q })}">${esc(L('All', 'ಎಲ್ಲಾ'))}</button>
+        <button type="button" role="radio" aria-checked="${veg}" data-seg="veg" data-go="${ctx.href('customer/search', { state: s === 'veg' ? 'veg' : s, q, veg: 1 })}"${P.tcAttr(s === 'veg' ? 'TC-362' : null)}>${P.vmark(true)}${esc(L('Veg only', 'ಸಸ್ಯಾಹಾರ ಮಾತ್ರ'))}</button></div></div>`;
       let inner = '';
-      if (s === 'start') inner = `<div data-sugg>${q ? suggestHtml(ctx, q, { veg }) : tries(ctx)}</div>`;
-      else if (s === 'normal') inner = `<div data-sugg>${suggestHtml(ctx, q, { veg, tc: 'TC-350' })}</div><p class="cap muted">${esc(L('Tap a kitchen to open it; tap a dish to open its kitchen at that dish.', 'ಅಡುಗೆಮನೆ ಟ್ಯಾಪ್ ಮಾಡಿದರೆ ಅದು ತೆರೆಯುತ್ತದೆ; ಖಾದ್ಯ ಟ್ಯಾಪ್ ಮಾಡಿದರೆ ಅದರ ಅಡುಗೆಮನೆ ಆ ಖಾದ್ಯದಲ್ಲೇ ತೆರೆಯುತ್ತದೆ.'))}</p>`;
+      // Start and typing: results change with every letter; the grey prediction in the box fills in on Space (22 Dec).
+      if (s === 'start' || s === 'normal') inner = `${s === 'normal' ? `<p class="cap muted">${esc(L('Results change as you type. The grey letters are a guess: press Space to take the whole word.', 'ಟೈಪ್ ಮಾಡುತ್ತಿದ್ದಂತೆ ಫಲಿತಾಂಶ ಬದಲಾಗುತ್ತದೆ. ಬೂದು ಅಕ್ಷರಗಳು ಊಹೆ: ಪೂರ್ಣ ಪದಕ್ಕೆ ಸ್ಪೇಸ್ ಒತ್ತಿ.'))}</p>` : ''}<div data-live>${liveHtml(ctx, q, { veg, tc: 'TC-350' })}</div>`;
       else if (s === 'loading') inner = P.ui.loading('list', 4);
       else if (s === 'error') inner = P.ui.error({ title: L('Search did not work', 'ಹುಡುಕಾಟ ಆಗಲಿಲ್ಲ'), body: esc(L('Check your internet and try again. Your search text is kept.', 'ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ನಿಮ್ಮ ಹುಡುಕಾಟ ಪಠ್ಯ ಉಳಿದಿದೆ.')) });
       else if (s === 'results') {
@@ -769,7 +834,7 @@
             ['TC-019', esc(L('A 200-character text pasted into the box', 'ಬಾಕ್ಸ್‌ಗೆ ಅಂಟಿಸಿದ 200 ಅಕ್ಷರದ ಪಠ್ಯ')), esc(L('The box keeps the first 80 characters and searches those; no error', 'ಬಾಕ್ಸ್ ಮೊದಲ 80 ಅಕ್ಷರ ಇಟ್ಟು ಅವನ್ನೇ ಹುಡುಕುತ್ತದೆ; ದೋಷ ಇಲ್ಲ')), 'ok'],
           ]);
       }
-      const body = `<div class="cu-wrap">${searchForm(ctx, q, { focus: s !== 'loading' && s !== 'error' })}${['results', 'veg', 'start', 'normal'].includes(s) ? vegSeg : ''}${inner}</div>`;
+      const body = `<div class="cu-wrap">${searchForm(ctx, q, { focus: s !== 'loading' && s !== 'error', ghost: s === 'start' || s === 'normal' })}${['results', 'veg', 'start', 'normal'].includes(s) ? vegSeg : ''}${inner}</div>`;
       return shell(ctx, { title: L('Search', 'ಹುಡುಕಿ'), back: ctx.href('customer/home'), body });
     },
     mount(root, ctx) { wireSearchForms(root, ctx); },
