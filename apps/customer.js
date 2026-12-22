@@ -678,7 +678,7 @@
       const signedIn = !ctx.guest && !ctx.fresh, fv = signedIn ? favs() : [];
       const again = s === 'normal' && signedIn && !ctx.boot && !f.diet && !f.type && !f.fav ? againStrip(ctx) : '';
       const listHtml = list.length || extraRows
-        ? `${klist(ctx, list, f, { tc, extraRows, favs: fv })}<p class="cu-list-end"${s === 'filtered' ? P.tcAttr('TC-014') : ''}>${esc(f.open || f.diet || f.pv || f.type
+        ? `${klist(ctx, list, f, { tc, extraRows, favs: fv })}<p class="cu-list-end"${s === 'filtered' ? P.tcAttr('TC-014') : ''}>${esc(f.open || f.diet || f.pv || f.type || f.fav
           ? f.fav ? L(`${list.length} favourite kitchens · tap the heart on a kitchen to add or remove`, `${list.length} ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆಗಳು · ಸೇರಿಸಲು ಅಥವಾ ತೆಗೆಯಲು ಅಡುಗೆಮನೆಯ ಹೃದಯ ಚಿಹ್ನೆ ಒತ್ತಿ`) : L(`${list.length} kitchens match · nearest first`, `${list.length} ಅಡುಗೆಮನೆಗಳು ಹೊಂದುತ್ತವೆ · ಹತ್ತಿರದವು ಮೊದಲು`)
           : L(`Showing all ${list.length} kitchens · nearest first, closed kitchens last`, `ಎಲ್ಲಾ ${list.length} ಅಡುಗೆಮನೆಗಳು · ಹತ್ತಿರದವು ಮೊದಲು, ಮುಚ್ಚಿದವು ಕೊನೆಗೆ`))}</p>`
         : f.fav ? P.ui.empty({ icon: 'heart', title: L('No favourite kitchens yet', 'ಇನ್ನೂ ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆ ಇಲ್ಲ'), body: esc(L('Open a kitchen and tap the heart to keep it here.', 'ಅಡುಗೆಮನೆ ತೆರೆದು ಹೃದಯ ಚಿಹ್ನೆ ಒತ್ತಿ; ಅದು ಇಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.')), action: P.btn(L('See all kitchens', 'ಎಲ್ಲಾ ಅಡುಗೆಮನೆ ನೋಡಿ'), { href: ctx.href('customer/home'), kind: 'secondary' }) })
