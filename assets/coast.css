@@ -412,6 +412,15 @@ a { color: inherit; text-decoration: none; }
 .radio-card[aria-checked="true"] { border-color: var(--tile-600); background: var(--tile-50); }
 .radio-card[aria-checked="true"] .radio { border-color: var(--tile-600); }
 .radio-card[aria-checked="true"] .radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--tile-600); }
+/* Radio card built on a real radio input: the input stays for forms and keyboards, the round mark shows it */
+label.radio-card { cursor: pointer; align-items: center; position: relative; }
+.radio-card > input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+.radio-card:has(> input:checked) { border-color: var(--tile-600); background: var(--tile-50); }
+.radio-card:has(> input:checked) .radio { border-color: var(--tile-600); }
+.radio-card:has(> input:checked) .radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--tile-600); }
+.radio-card:has(> input:focus-visible) { outline: 2px solid var(--tile-600); outline-offset: 2px; }
+.radio-card:has(> input:disabled) { opacity: .7; cursor: not-allowed; }
+.field.invalid .radio-card { border-color: #f2c4bf; }
 
 /* Demo label (stand-ins keep a visible label) */
 .demo-tag {
