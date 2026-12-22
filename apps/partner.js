@@ -56,6 +56,8 @@
   .pt-tleft b{font-variant-numeric:tabular-nums;font-weight:820}
   .pt-ocard .countdown{margin-top:8px}
   .pt-ilist{margin-top:8px;font-size:14.5px;color:var(--ink-2);line-height:1.4}
+  .pt-note{display:flex;gap:8px;align-items:flex-start;margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;font-size:14.5px;line-height:1.4}
+  .pt-note .lucide{color:#c2410c;flex:none;margin-top:2px}
   .pt-ilist:lang(kn){line-height:1.6}
   .btn-reject{background:var(--surface);color:var(--danger);border-color:#f2c4bf}
   .pt-board{display:grid;gap:14px;grid-template-columns:repeat(var(--bc,2),minmax(0,1fr));align-items:start}
@@ -229,7 +231,7 @@
     live(1041, 'CUS-011', '12:38', 'ready', 'cod', [['Sea Food Thali', 1], ['Bangda Tawa Fry', 1]], { rider: 'RDR-007' }),
     live(1042, 'CUS-013', '12:50', 'preparing', 'upi', [['Prawns Ghee Roast', 1], ["Nagvekar's Thali", 1]]),
     live(1043, 'CUS-019', '13:02', 'accepted', 'cod', [['Chicken Ghee Roast', 1], ['Chicken Biryani', 2]]),
-    live(1044, 'CUS-003', '13:11', 'placed', 'cod', [['Bangda Tawa Fry', 2]], { left: 552 }),
+    live(1044, 'CUS-003', '13:11', 'placed', 'cod', [['Bangda Tawa Fry', 2]], { left: 552, note: 'Less spicy, please. Gravy in a separate box.' }),
     live(1045, 'CUS-014', '13:11', 'placed', 'upi', [['Sea Food Thali', 1], ['Ginger Kokum Soda', 2]], { left: 580 }),
   ];
   const O1040 = live(1040, 'CUS-001', '22:29', 'placed', 'cod', [["Nagvekar's Thali", 1], ['Ginger Kokum Soda', 1]], { date: '2026-12-16', left: 480 });
@@ -311,7 +313,7 @@
       cancelled: `<div class="pt-wait gray">${ic('ban')}<span>${esc(P.t('partnerOrders.cancelledBy.customer'))}</span></div>`,
       delivered: '',
     }[st] || '';
-    return `<article class="card pt-ocard ${st === 'placed' ? 'attention' : ''}"${P.tcAttr(opt.tc)} aria-label="#${o.no}, ${esc(P.statusLabel(st))}"><div class="pt-r1"><a class="pt-no" href="${href}">#${o.no}</a>${P.status(st)}<span class="pt-age">${ic('clock')}${esc(opt.age || minsAgo(o.time))}</span></div>${body}${r2}${st === 'placed' ? `<div class="pt-ilist">${esc(itemsTxt(o))}</div>` : ''}${act}</article>`;
+    return `<article class="card pt-ocard ${st === 'placed' ? 'attention' : ''}"${P.tcAttr(opt.tc)} aria-label="#${o.no}, ${esc(P.statusLabel(st))}"><div class="pt-r1"><a class="pt-no" href="${href}">#${o.no}</a>${P.status(st)}<span class="pt-age">${ic('clock')}${esc(opt.age || minsAgo(o.time))}</span></div>${body}${r2}${st === 'placed' ? `<div class="pt-ilist">${esc(itemsTxt(o))}</div>` : ''}${o.note && ['placed', 'accepted', 'preparing'].includes(st) ? `<div class="pt-note">${ic('chef-hat', 'i-16')}<span>${esc(o.note)}</span></div>` : ''}${act}</article>`;
   }
   const GROUPS = [['placed', 'bell-ring', ['New orders', 'ಹೊಸ ಆರ್ಡರ್‌ಗಳು'], 'var(--st-placed)'], ['accepted', 'circle-check', ['Accepted', 'ಒಪ್ಪಿಕೊಂಡವು'], 'var(--st-accepted)'], ['preparing', 'chef-hat', ['Preparing', 'ತಯಾರಾಗುತ್ತಿವೆ'], 'var(--st-preparing)'], ['ready', 'package-check', ['Ready for pickup', 'ಪಿಕಪ್‌ಗೆ ರೆಡಿ'], 'var(--st-ready)']];
   const ghead = (g, n, tc) => `<div class="group-head"${P.tcAttr(tc)}><span class="group-ic" style="--acc:${g[3]}">${ic(g[1])}</span><b>${esc(L(...g[2]))}</b><span class="tag">${n}</span>${g[0] === 'placed' && n ? `<span class="small ringing" style="color:var(--warning);font-weight:700">${ic('volume-2', 'i-14')} ${esc(n > 1 ? L('all ringing', 'ಎಲ್ಲವೂ ರಿಂಗ್ ಆಗುತ್ತಿವೆ') : L('ringing', 'ರಿಂಗ್ ಆಗುತ್ತಿದೆ'))}</span>` : ''}</div>`;
@@ -409,7 +411,7 @@
     const mobile = ctx.device === 'mobile';
     const cus = P.customer(o.customer), adr = P.address(o.address);
     const head = `<div class="card pad" data-cd><div class="pt-r1">${P.status(st)}<span class="pt-age">${ic('clock')}${esc(P.t('partnerOrders.placedAt', { time: o.time }))}</span></div>${st === 'placed' && o.left ? `<div class="pt-tleft">${ic('timer')}<span>${P.t('partnerOrders.timeLeft', { time: `<b data-left="${o.left}">${mmss(o.left)}</b>` })}</span></div><div class="countdown mt-2" style="--left:${Math.round(o.left / WINDOW * 100)}%"><span></span></div>` : ''}</div>`;
-    const items = `<div class="card"><div class="eyebrow" style="padding:14px 16px 4px">${esc(itemsWord(nItems(o)))}</div><div class="list">${o.items.map((i) => `<div class="pt-li"><span class="thumb">${i.image ? `<img src="${i.image}" alt="">` : ''}</span><div class="grow"><div class="row" style="--g:6px">${P.vmark(i.veg)}<b>${esc(P.nm(i.name))}</b></div><div class="small muted">${P.money(i.price)} ${esc(P.t('partnerOrders.quantity', { quantity: i.qty }))}</div></div><b class="money">${P.money(i.total)}</b></div>`).join('')}</div>
+    const items = `<div class="card"><div class="eyebrow" style="padding:14px 16px 4px">${esc(itemsWord(nItems(o)))}</div><div class="list">${o.items.map((i) => `<div class="pt-li"><span class="thumb">${i.image ? `<img src="${i.image}" alt="">` : ''}</span><div class="grow"><div class="row" style="--g:6px">${P.vmark(i.veg)}<b>${esc(P.nm(i.name))}</b></div><div class="small muted">${P.money(i.price)} ${esc(P.t('partnerOrders.quantity', { quantity: i.qty }))}</div></div><b class="money">${P.money(i.total)}</b></div>`).join('')}</div>${o.note ? `<div class="pt-note" style="margin:0 12px 10px">${ic('chef-hat', 'i-16')}<span><b>${esc(L('Customer note', 'ಗ್ರಾಹಕರ ಸೂಚನೆ'))}:</b> ${esc(o.note)}</span></div>` : ''}
       <div class="pt-sum"><span>${esc(L('Food value (yours)', 'ಊಟದ ಮೊತ್ತ (ನಿಮ್ಮದು)'))}</span><b class="money">${P.money(o.itemTotal)}</b><span class="muted">${esc(L('Delivery fee (Honnavar Food)', 'ಡೆಲಿವರಿ ಶುಲ್ಕ (Honnavar Food)'))}</span><span class="money muted">${P.money(o.fee)}</span><span class="tot">${esc(L('Customer pays', 'ಗ್ರಾಹಕರು ಕೊಡುವುದು'))}</span><b class="money tot">${P.money(o.total)}</b></div></div>`;
     const who = `<div class="card pad"><dl class="pt-kv"><dt>${esc(P.t('partnerOrders.customer'))}</dt><dd>${esc(cus ? cus.name : '')}</dd><dt>${esc(L('Deliver to', 'ತಲುಪಿಸುವುದು'))}</dt><dd>${esc(adr ? adr.street + ' · ' + adr.landmark : '')}</dd><dt>${esc(L('Payment', 'ಪಾವತಿ'))}</dt><dd>${esc(pay(o.payment))}</dd><dt>${esc(L('Rider', 'ರೈಡರ್'))}</dt><dd>${esc(o.rider ? P.rider(o.rider).name : L('Not assigned yet', 'ಇನ್ನೂ ನೇಮಕವಾಗಿಲ್ಲ'))}</dd><dt>${esc(L('Expected by', 'ನಿರೀಕ್ಷಿತ ಸಮಯ'))}</dt><dd>${plus(o.time, D.deliveryMinutes)}</dd></dl></div>`;
     const ord = { ...o, reason: o.reason || (st === 'rejected' ? 'item_unavailable' : '') };

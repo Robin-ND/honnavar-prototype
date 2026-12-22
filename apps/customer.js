@@ -25,6 +25,32 @@
   .cu-h:lang(kn) { font-size: 23px; line-height: var(--lh-tight-kn); letter-spacing: 0; }
   .cu-h em { font-style: normal; color: var(--tile-600); }
   .cu-search .input { padding-right: 4px; }
+  /* 22 Dec suggestions: order again, bestsellers, favourites, recent searches, note for the kitchen */
+  .cu-again { margin: 10px var(--gutter) 0; }
+  .cu-again .row1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .cu-again .row1 h2 { font-size: 15px; font-weight: 740; display: flex; align-items: center; gap: 6px; }
+  .cu-again .row1 h2 .lucide { width: 18px; height: 18px; color: var(--tile-600); }
+  .cu-acard { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+  .cu-acard + .cu-acard { border-top: 1px solid var(--line); }
+  .cu-acard .th { width: 52px; height: 52px; border-radius: 12px; overflow: hidden; flex: none; background: var(--tile-50); }
+  .cu-acard .th img { width: 100%; height: 100%; object-fit: cover; }
+  .cu-acard .tx { flex: 1; min-width: 0; }
+  .cu-acard .tx b { display: block; font-size: 15.5px; }
+  .cu-acard .tx span { display: block; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cu-acard .btn { flex: none; min-height: 44px; padding: 0 14px; }
+  .cu-best { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: #9a3412; background: #ffedd5; border-radius: 999px; padding: 2px 8px 2px 6px; margin-left: 6px; vertical-align: middle; }
+  .cu-best .lucide { width: 14px; height: 14px; }
+  .cu-fav { width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--surface-2, #f5efe6); color: var(--ink-2); border: 0; }
+  .cu-fav[aria-pressed="true"] { background: #ffe4e6; color: #e11d48; }
+  .cu-fav[aria-pressed="true"] .lucide { fill: currentColor; }
+  .cu-kfav { color: #e11d48; width: 16px; height: 16px; fill: currentColor; vertical-align: -2px; margin-left: 4px; }
+  .cu-shead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cu-shead button { border: 0; background: none; color: var(--tile-700); font-weight: 700; font-size: 14px; min-height: 40px; padding: 0 4px; }
+  .cu-note textarea { width: 100%; min-height: 64px; resize: vertical; border: 1.5px solid var(--line-2); border-radius: var(--r-md); padding: 10px 12px; background: var(--surface); font-size: 16px; line-height: 1.4; }
+  .cu-note textarea:focus { outline: 0; border-color: var(--sea-600); box-shadow: 0 0 0 4px rgb(14 110 103 / 0.14); }
+  .cu-note .chip .face { height: 36px; }
+  .cu-notebox { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r-md); background: #fff7ed; border: 1px solid #fed7aa; font-size: 14.5px; }
+  .cu-notebox .lucide { color: #c2410c; flex: none; margin-top: 2px; }
   .cu-qbox { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
   .cu-qbox input { position: relative; z-index: 1; width: 100%; padding: 0; -webkit-appearance: none; appearance: none; }
   .cu-ghost { position: absolute; inset: 0; display: flex; align-items: center; white-space: pre; overflow: hidden; font-size: 16px; pointer-events: none; }
@@ -336,7 +362,7 @@
   const lblIcon = (a) => ic((LBL[a.label] || LBL.other).icon);
 
   /* ---------- live cart, preferences and placed orders (kept in this browser) ---------- */
-  const KEY = { cart: 'hp.cust.cart', prefs: 'hp.cust.prefs', orders: 'hp.cust.orders' };
+  const KEY = { cart: 'hp.cust.cart', prefs: 'hp.cust.prefs', orders: 'hp.cust.orders', note: 'hp.cust.note', recent: 'hp.cust.recent', fav: 'hp.cust.fav' };
   const store = {
     get(k) { try { const raw = localStorage.getItem(k); return raw == null ? null : JSON.parse(raw); } catch (e) { return { broken: true }; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode: nothing kept */ } },
@@ -372,6 +398,7 @@
     const fid = P.PEOPLE.customer.fresh.id;
     store.set(KEY.orders, liveOrders().filter((o) => o.customer !== fid));
     for (let i = D.orders.length - 1; i >= 0; i--) if (D.orders[i].customer === fid) D.orders.splice(i, 1);
+    const fv = store.get(KEY.fav); if (fv && typeof fv === 'object' && !fv.broken) { delete fv[fid]; store.set(KEY.fav, fv); }
   });
   const lastLive = () => { const l = liveOrders(); return l.length ? P.order(l[l.length - 1].no) : null; };
   function placeOrder(c, pay, addrId, ref) {
@@ -379,12 +406,58 @@
     const o = {
       no, customer: me(), address: addrId || (P.isFresh('customer') ? '' : 'ADR-001'), kitchen: c.k.key, status: 'placed', payment: pay === 'upi' ? 'upi' : 'cod',
       itemTotal: c.itemTotal, fee: c.fee, total: c.total, rider: '', reason: '', reasonNote: '', placedAt: `${NOW.date} ${NOW.t}`,
-      items: c.lines.map((l) => ({ name: l.d.name.en, veg: l.d.isVeg, price: l.price, qty: l.qty, total: l.total })), upiRef: ref || '', live: true,
+      items: c.lines.map((l) => ({ name: l.d.name.en, veg: l.d.isVeg, price: l.price, qty: l.qty, total: l.total })), upiRef: ref || '', live: true, note: kNote(),
     };
     D.orders.push(o);
     store.set(KEY.orders, liveOrders().concat([o]));
     store.set(KEY.cart, { k: null, lines: [] });
+    store.set(KEY.note, '');
     return o;
+  }
+
+  /* ---------- 22 Dec suggestions (to approve as change requests) ---------- */
+  // Note for the kitchen: optional, up to 140 characters, sent with the order.
+  const NOTE_MAX = 140;
+  const kNote = () => { const v = store.get(KEY.note); return typeof v === 'string' ? v.slice(0, NOTE_MAX) : ''; };
+  const NOTE_CHIPS = [['Less spicy', 'ಕಡಿಮೆ ಖಾರ'], ['No onion', 'ಈರುಳ್ಳಿ ಬೇಡ'], ['No garlic', 'ಬೆಳ್ಳುಳ್ಳಿ ಬೇಡ'], ['Gravy in a separate box', 'ಗ್ರೇವಿ ಬೇರೆ ಡಬ್ಬದಲ್ಲಿ']];
+  // Favourite kitchens, per customer on this phone. The demo customer starts with two.
+  const DEMO_FAVS = ['ammana-adige', 'karavali-mane-oota'];
+  function favs() {
+    const m = store.get(KEY.fav), all = m && typeof m === 'object' && !m.broken ? m : {};
+    const a = Array.isArray(all[me()]) ? all[me()] : me() === ME ? DEMO_FAVS : [];
+    return a.filter((k) => { const x = P.kitchen(k); return x && x.status === 'active'; });
+  }
+  function toggleFav(kKey) {
+    const m = store.get(KEY.fav), all = m && typeof m === 'object' && !m.broken ? m : {};
+    const a = favs(), on = a.includes(kKey);
+    all[me()] = on ? a.filter((k) => k !== kKey) : a.concat([kKey]);
+    store.set(KEY.fav, all);
+    return !on;
+  }
+  // Recent searches on this phone (5 at most, newest first) and popular dishes from real orders.
+  function recents() { const v = store.get(KEY.recent); return Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 5) : []; }
+  function addRecent(raw) {
+    const q = norm(raw).trim(); const n = [...q].length;
+    if (n < 2 || n > 80) return;
+    store.set(KEY.recent, [q].concat(recents().filter((x) => x.toLowerCase() !== q.toLowerCase())).slice(0, 5));
+  }
+  const DONE = (o) => !['cancelled', 'rejected'].includes(o.status);
+  let SOLD = null;   // {kitchenKey: {dishKey: count}} from orders that went through
+  function sold() {
+    if (SOLD) return SOLD;
+    SOLD = {};
+    D.orders.filter(DONE).forEach((o) => o.items.forEach((it) => {
+      const d = P.dishes(o.kitchen).find((x) => x.name.en === it.name);
+      if (d) { const m = (SOLD[o.kitchen] = SOLD[o.kitchen] || {}); m[d.key] = (m[d.key] || 0) + it.qty; }
+    }));
+    return SOLD;
+  }
+  // Bestsellers: a kitchen's top 3 dishes ordered at least twice.
+  const bestOf = (kKey) => Object.entries(sold()[kKey] || {}).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k);
+  function popular() {
+    const t = {};
+    Object.entries(sold()).forEach(([kk, m]) => Object.entries(m).forEach(([dk, n]) => { const d = dishOf(kk, dk); if (d) { const key = d.name.en.replace(/\s*\(.*\)$/, ''); t[key] = t[key] || { n: 0, d }; t[key].n += n; } }));
+    return Object.values(t).sort((a, b) => b.n - a.n).slice(0, 6).map((x) => nm(x.d.name).replace(/\s*\(.*\)$/, ''));
   }
 
   // The Cart tab shows how many dishes are in the cart (a getter on the shared tab definition).
@@ -472,16 +545,17 @@
     const extra = vegN ? `<span class="cu-vegn">${P.vmark(true)}${esc(L(`${vegN} veg dishes`, `${vegN} ಸಸ್ಯಾಹಾರಿ ಖಾದ್ಯಗಳು`))}</span>` : '';
     return `<a class="cu-krow ${h.open ? '' : 'is-closed'}" href="${href}"${P.tcAttr(o.tc)}>
       <span class="photo cu-kthumb ${h.open ? '' : 'closed'}">${img(k.image)}</span>
-      <div class="cu-kbody"><h3>${esc(nm(k.name))}</h3>${badges(k)}
+      <div class="cu-kbody"><h3>${esc(nm(k.name))}${o.fav ? ic('heart', 'cu-kfav') : ''}</h3>${badges(k)}
         <div class="cu-kmeta">${stTxt(h, o.tcOpen)}<span class="cu-dist">${ic('map-pin')}${km(k)}</span></div>${extra}</div></a>`;
   }
   // Only what tells kitchens apart: most are restaurants and all deliver in about 40 minutes, so
   // neither is repeated on every card (18 Dec review).
   function badges(k) { const b = (k.type !== 'restaurant' ? typeBadge(k) : '') + pvBadge(k); return b ? `<div class="cu-kbadges">${b}</div>` : ''; }
-  function homeF(q) { return { open: q.open || '', pv: q.pv || '', type: q.type || '', diet: q.diet || '' }; }
+  function homeF(q) { return { open: q.open || '', pv: q.pv || '', type: q.type || '', diet: q.diet || '', fav: q.fav || '' }; }
   function kitchensFor(f, at) {
+    const fv = f.fav ? favs() : null;
     return D.kitchens.filter((k) => k.status === 'active').map((k) => ({ k, h: hoursAt(k, at) }))
-      .filter(({ k, h }) => (!f.open || h.open) && (!f.pv || k.pureVeg) && (!f.type || k.type === f.type)
+      .filter(({ k, h }) => (!fv || fv.includes(k.key)) && (!f.open || h.open) && (!f.pv || k.pureVeg) && (!f.type || k.type === f.type)
         && (!f.diet || P.dishes(k.key).some((d) => d.available && (f.diet === 'veg' ? d.isVeg : !d.isVeg))))
       .sort((a, b) => (Number(b.h.open) - Number(a.h.open)) || ((KM[a.k.key] ?? 9) - (KM[b.k.key] ?? 9)));
   }
@@ -509,13 +583,13 @@
   // One short row of filters (18 Dec review): veg / non-veg and home kitchens. "Open now" and "Pure veg"
   // are not filters any more: closed kitchens are already last and greyed, and pure-veg places carry a badge.
   // A type opened from a link (e.g. cloud kitchen) shows as a pressed chip so it can be cleared.
-  function filterBar(ctx, f) {
+  function filterBar(ctx, f, o = {}) {
     const go = (patch) => ctx.href('customer/home', { ...f, ...patch });
     const chip = (on, label, icon, patch) => `<button type="button" class="chip" aria-pressed="${on}" data-go="${go(patch)}"><span class="face">${icon}${esc(label)}</span></button>`;
     const diet = (v, en, kn, veg) => chip(f.diet === v, L(en, kn), P.vmark(veg), { diet: f.diet === v ? '' : v });
     const other = f.type && f.type !== 'home_kitchen' && TYPE[f.type] ? chip(true, L(TYPE[f.type].en, TYPE[f.type].kn), ic(TYPE[f.type].icon), { type: '' }) : '';
     return `<div class="chip-row cu-filters" role="group" aria-label="${esc(L('Filter kitchens', 'ಅಡುಗೆಮನೆ ಫಿಲ್ಟರ್'))}">
-      ${diet('veg', 'Veg', 'ಸಸ್ಯಾಹಾರ', true)}${diet('nonveg', 'Non-veg', 'ಮಾಂಸಾಹಾರ', false)}${chip(f.type === 'home_kitchen', L('Home kitchens', 'ಮನೆ ಅಡುಗೆ'), ic('house'), { type: f.type === 'home_kitchen' ? '' : 'home_kitchen' })}${other}</div>`;
+      ${diet('veg', 'Veg', 'ಸಸ್ಯಾಹಾರ', true)}${diet('nonveg', 'Non-veg', 'ಮಾಂಸಾಹಾರ', false)}${chip(f.type === 'home_kitchen', L('Home kitchens', 'ಮನೆ ಅಡುಗೆ'), ic('house'), { type: f.type === 'home_kitchen' ? '' : 'home_kitchen' })}${o.favs ? chip(!!f.fav, L('Favourites', 'ಮೆಚ್ಚಿನವು'), ic('heart'), { fav: f.fav ? '' : 1 }) : ''}${other}</div>`;
   }
   function ongoing(ctx) {
     const act = ['placed', 'accepted', 'preparing', 'ready', 'picked_up'];
@@ -526,7 +600,17 @@
     return P.ui.popup(`<a href="${ctx.href('customer/order', { no: o.no })}">${P.status(o.status)}<span class="tx"><b>${esc(L(`Order #${o.no}`, `ಆರ್ಡರ್ #${o.no}`))}</b>${esc(nm(k.name))}</span><span class="go">${esc(L('Track', 'ಟ್ರ್ಯಾಕ್'))}${ic('chevron-right')}</span></a>`, { id: 'order-' + o.no });
   }
   function klist(ctx, list, f, o = {}) {
-    return `<div class="card cu-klist ${o.cls || ''}"${P.tcAttr(o.tc)}>${list.map(({ k, h }) => krow(ctx, k, { h, diet: f.diet })).join('')}${o.extraRows || ''}</div>`;
+    const fv = o.favs || [];
+    return `<div class="card cu-klist ${o.cls || ''}"${P.tcAttr(o.tc)}>${list.map(({ k, h }) => krow(ctx, k, { h, diet: f.diet, fav: fv.includes(k.key) })).join('')}${o.extraRows || ''}</div>`;
+  }
+  // "Order again" for a returning customer (22 Dec suggestion): the last two delivered orders, from different kitchens.
+  function againStrip(ctx) {
+    const seen = new Set(), list = [];
+    [...D.orders].reverse().forEach((o) => { if (o.customer === me() && o.status === 'delivered' && !seen.has(o.kitchen) && P.kitchen(o.kitchen)) { seen.add(o.kitchen); list.push(o); } });
+    if (!list.length) return '';
+    const card = (o) => { const k = P.kitchen(o.kitchen), items = o.items.map((it) => { const d = P.dishes(o.kitchen).find((x) => x.name.en === it.name); return `${d ? nm(d.name) : it.name} × ${it.qty}`; }).join(', ');
+      return `<div class="cu-acard"><span class="th">${img(k.image)}</span><span class="tx"><b>${esc(nm(k.name))}</b><span>${esc(items)}</span><span>${esc(L(`Order #${o.no} · ${money(o.total)}`, `ಆರ್ಡರ್ #${o.no} · ${money(o.total)}`))}</span></span>${P.btn(L('Order again', 'ಮತ್ತೆ ಆರ್ಡರ್'), { href: ctx.href('customer/cart', { reorder: o.no }), kind: 'tonal', icon: 'rotate-ccw' })}</div>`; };
+    return `<section class="cu-again" aria-label="${esc(L('Order again', 'ಮತ್ತೆ ಆರ್ಡರ್'))}"><div class="row1"><h2>${ic('rotate-ccw')}${esc(L('Order again', 'ಮತ್ತೆ ಆರ್ಡರ್'))}</h2></div><div class="card">${list.slice(0, 2).map(card).join('')}</div></section>`;
   }
 
   P.screen({
@@ -543,10 +627,11 @@
       { id: 'no-location', label: 'Location refused', kind: 'edge', tcs: ['TC-021'] },
       { id: 'boundary', label: 'Address on the zone edge', kind: 'edge', tcs: ['TC-024'] },
       { id: 'kannada-name', label: 'Kannada-only kitchen name', kind: 'edge', tcs: ['TC-023'] },
+      { id: 'favourites', label: 'Favourite kitchens (proposed)', kind: 'data', tcs: [] },
     ],
     render(ctx) {
       const s = ctx.state, mob = ctx.device === 'mobile';
-      const f = s === 'filtered' ? { ...homeF(ctx.q), diet: 'veg' } : s === 'no-match' ? { ...homeF({}), diet: 'veg', type: 'cloud_kitchen' } : homeF(ctx.q);
+      const f = s === 'favourites' ? { ...homeF(ctx.q), fav: 1 } : s === 'filtered' ? { ...homeF(ctx.q), diet: 'veg' } : s === 'no-match' ? { ...homeF({}), diet: 'veg', type: 'cloud_kitchen' } : homeF(ctx.q);
       const addr = s === 'no-area' ? ELEC : s === 'boundary' ? P.address('ADR-009') : P.address(prefs().addr) || P.address('ADR-001');
       // Guest (not signed in) or new customer: the place comes from the location pop-up, not a saved address.
       const own = (ctx.guest || ctx.fresh) && ['normal', 'filtered', 'loading'].includes(s);
@@ -590,12 +675,15 @@
         list = list.slice(0, 3);
       }
       const ong = (s === 'normal' || s === 'filtered') && !ctx.boot && !ctx.guest ? ongoing(ctx) : '';
+      const signedIn = !ctx.guest && !ctx.fresh, fv = signedIn ? favs() : [];
+      const again = s === 'normal' && signedIn && !ctx.boot && !f.diet && !f.type && !f.fav ? againStrip(ctx) : '';
       const listHtml = list.length || extraRows
-        ? `${klist(ctx, list, f, { tc, extraRows })}<p class="cu-list-end"${s === 'filtered' ? P.tcAttr('TC-014') : ''}>${esc(f.open || f.diet || f.pv || f.type
-          ? L(`${list.length} kitchens match · nearest first`, `${list.length} ಅಡುಗೆಮನೆಗಳು ಹೊಂದುತ್ತವೆ · ಹತ್ತಿರದವು ಮೊದಲು`)
+        ? `${klist(ctx, list, f, { tc, extraRows, favs: fv })}<p class="cu-list-end"${s === 'filtered' ? P.tcAttr('TC-014') : ''}>${esc(f.open || f.diet || f.pv || f.type
+          ? f.fav ? L(`${list.length} favourite kitchens · tap the heart on a kitchen to add or remove`, `${list.length} ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆಗಳು · ಸೇರಿಸಲು ಅಥವಾ ತೆಗೆಯಲು ಅಡುಗೆಮನೆಯ ಹೃದಯ ಚಿಹ್ನೆ ಒತ್ತಿ`) : L(`${list.length} kitchens match · nearest first`, `${list.length} ಅಡುಗೆಮನೆಗಳು ಹೊಂದುತ್ತವೆ · ಹತ್ತಿರದವು ಮೊದಲು`)
           : L(`Showing all ${list.length} kitchens · nearest first, closed kitchens last`, `ಎಲ್ಲಾ ${list.length} ಅಡುಗೆಮನೆಗಳು · ಹತ್ತಿರದವು ಮೊದಲು, ಮುಚ್ಚಿದವು ಕೊನೆಗೆ`))}</p>`
+        : f.fav ? P.ui.empty({ icon: 'heart', title: L('No favourite kitchens yet', 'ಇನ್ನೂ ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆ ಇಲ್ಲ'), body: esc(L('Open a kitchen and tap the heart to keep it here.', 'ಅಡುಗೆಮನೆ ತೆರೆದು ಹೃದಯ ಚಿಹ್ನೆ ಒತ್ತಿ; ಅದು ಇಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.')), action: P.btn(L('See all kitchens', 'ಎಲ್ಲಾ ಅಡುಗೆಮನೆ ನೋಡಿ'), { href: ctx.href('customer/home'), kind: 'secondary' }) })
         : P.ui.empty({ icon: 'search-x', title: L('No kitchen matches these filters', 'ಈ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವ ಅಡುಗೆಮನೆಯೂ ಹೊಂದುವುದಿಲ್ಲ'), body: esc(L('Try fewer filters.', 'ಕಡಿಮೆ ಫಿಲ್ಟರ್ ಬಳಸಿ.')), action: P.btn(L('Clear filters', 'ಫಿಲ್ಟರ್ ತೆಗೆಯಿರಿ'), { href: ctx.href('customer/home'), kind: 'secondary', icon: 'x' }) });
-      return out(`${head}${pre}${filterBar(ctx, f)}${listHtml}`, ong);
+      return out(`${head}${pre}${again}${filterBar(ctx, f, { favs: signedIn })}${listHtml}`, ong);
     },
     mount(root, ctx) {
       wireSearchForms(root, ctx);
@@ -725,7 +813,7 @@
     root.querySelectorAll('form[data-search]').forEach((f) => {
       const inp = f.querySelector('input'), ghost = f.querySelector('.cu-ghost'), live = root.querySelector('[data-live]');
       const veg = !!ctx.q.veg;
-      f.addEventListener('submit', (e) => { e.preventDefault(); location.hash = ctx.href('customer/search', { state: 'results', q: inp.value, veg: veg ? 1 : '' }); });
+      f.addEventListener('submit', (e) => { e.preventDefault(); addRecent(inp.value); location.hash = ctx.href('customer/search', { state: 'results', q: inp.value, veg: veg ? 1 : '' }); });
       // Home: the first letter opens the search page with what was typed.
       if (!live) {
         inp.addEventListener('input', () => { if (!inp.value.trim()) return; focusSearch = true; location.hash = ctx.href('customer/search', { state: 'start', q: inp.value }); });
@@ -755,11 +843,22 @@
       });
       ['click', 'keyup', 'focus', 'blur'].forEach((ev) => inp.addEventListener(ev, showGhost));
       inp.addEventListener('scroll', showGhost);
+      // Opening a result keeps the search as a recent one; Clear empties the list.
+      live.addEventListener('click', (e) => {
+        if (e.target.closest('[data-clear-recent]')) { e.preventDefault(); store.set(KEY.recent, []); live.innerHTML = liveHtml(ctx, inp.value, { veg, tc: 'TC-350' }); return; }
+        if (e.target.closest('a.cu-hit, a.cu-krow') && inp.value.trim()) addRecent(inp.value);
+      });
       if (focusSearch) { focusSearch = false; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
       showGhost();
     });
   }
-  const tries = (ctx) => `<div class="stack" style="--g:8px"><div class="eyebrow">${esc(L('Try', 'ಪ್ರಯತ್ನಿಸಿ'))}</div><div class="cu-tries">${['neer dose', 'biryani', 'ಮೀನು', 'Prameela', 'holige'].map((t) => `<a class="chip" href="${ctx.href('customer/search', { state: 'results', q: t })}"><span class="face">${ic('search')}${esc(t)}</span></a>`).join('')}</div></div>`;
+  // Search start (22 Dec suggestion): recent searches on this phone, then dishes people order most.
+  function tries(ctx, o = {}) {
+    const rec = o.recent || recents(), pop = popular();
+    const chip = (t, icon) => `<a class="chip" href="${ctx.href('customer/search', { state: 'results', q: t })}"><span class="face">${icon}${esc(t)}</span></a>`;
+    const recHtml = rec.length ? `<div class="stack" style="--g:6px"><div class="cu-shead"><div class="eyebrow">${esc(L('Recent searches', 'ಇತ್ತೀಚಿನ ಹುಡುಕಾಟಗಳು'))}</div><button type="button" data-clear-recent>${esc(L('Clear', 'ಅಳಿಸಿ'))}</button></div><div class="cu-tries">${rec.map((t) => chip(t, ic('rotate-ccw-clock'))).join('')}</div></div>` : '';
+    return `<div class="stack" style="--g:16px">${recHtml}<div class="stack" style="--g:8px"><div class="eyebrow">${esc(L('Popular near you', 'ನಿಮ್ಮ ಹತ್ತಿರ ಜನಪ್ರಿಯ'))}</div><div class="cu-tries">${pop.map((t) => chip(t, ic('trending-up'))).join('')}</div></div></div>`;
+  }
 
   P.screen({
     id: 'customer/search', app: 'customer', order: 11, flow: 'F-C02', features: ['F-C02'], tab: 'home',
@@ -767,6 +866,7 @@
     states: [
       { id: 'start', label: 'Search box', kind: 'normal', tcs: [] },
       { id: 'normal', label: 'Results while typing', kind: 'data', tcs: ['TC-350'] },
+      { id: 'recent', label: 'Recent and popular searches (proposed)', kind: 'data', tcs: [] },
       { id: 'results', label: 'Results', kind: 'data', tcs: ['TC-350', 'TC-356'] },
       { id: 'kannada', label: 'Search in Kannada', kind: 'edge', tcs: ['TC-022', 'TC-357', 'TC-361', 'TC-365'] },
       { id: 'veg', label: 'Veg only: chicken', kind: 'edge', tcs: ['TC-362'] },
@@ -779,7 +879,7 @@
     ],
     render(ctx) {
       const s = ctx.state;
-      const DEF = { start: '', normal: 'bir', results: 'dosa', fuzzy: 'biriyani', kannada: 'ಮೀನು', veg: 'chicken', closed: 'Nagvekar', none: 'pizza', limits: 't', loading: 'biryani', error: 'biryani' };
+      const DEF = { start: '', recent: '', normal: 'bir', results: 'dosa', fuzzy: 'biriyani', kannada: 'ಮೀನು', veg: 'chicken', closed: 'Nagvekar', none: 'pizza', limits: 't', loading: 'biryani', error: 'biryani' };
       const q = ['start', 'normal', 'results'].includes(s) && ctx.q.q != null ? ctx.q.q : DEF[s];
       const veg = s === 'veg' || !!ctx.q.veg;
       const at = s === 'closed' ? { day: 4, t: '16:00' } : NOW;
@@ -788,7 +888,8 @@
         <button type="button" role="radio" aria-checked="${veg}" data-seg="veg" data-go="${ctx.href('customer/search', { state: s === 'veg' ? 'veg' : s, q, veg: 1 })}"${P.tcAttr(s === 'veg' ? 'TC-362' : null)}>${P.vmark(true)}${esc(L('Veg only', 'ಸಸ್ಯಾಹಾರ ಮಾತ್ರ'))}</button></div></div>`;
       let inner = '';
       // Start and typing: results change with every letter; the grey prediction in the box fills in on Space (22 Dec).
-      if (s === 'start' || s === 'normal') inner = `${s === 'normal' ? `<p class="cap muted">${esc(L('Results change as you type. The grey letters are a guess: press Space to take the whole word.', 'ಟೈಪ್ ಮಾಡುತ್ತಿದ್ದಂತೆ ಫಲಿತಾಂಶ ಬದಲಾಗುತ್ತದೆ. ಬೂದು ಅಕ್ಷರಗಳು ಊಹೆ: ಪೂರ್ಣ ಪದಕ್ಕೆ ಸ್ಪೇಸ್ ಒತ್ತಿ.'))}</p>` : ''}<div data-live>${liveHtml(ctx, q, { veg, tc: 'TC-350' })}</div>`;
+      if (s === 'recent') inner = `<div data-live>${tries(ctx, { recent: recents().length ? recents() : ['biryani', 'neer dose', 'Nagvekar'] })}</div>`;
+      else if (s === 'start' || s === 'normal') inner = `${s === 'normal' ? `<p class="cap muted">${esc(L('Results change as you type. The grey letters are a guess: press Space to take the whole word.', 'ಟೈಪ್ ಮಾಡುತ್ತಿದ್ದಂತೆ ಫಲಿತಾಂಶ ಬದಲಾಗುತ್ತದೆ. ಬೂದು ಅಕ್ಷರಗಳು ಊಹೆ: ಪೂರ್ಣ ಪದಕ್ಕೆ ಸ್ಪೇಸ್ ಒತ್ತಿ.'))}</p>` : ''}<div data-live>${liveHtml(ctx, q, { veg, tc: 'TC-350' })}</div>`;
       else if (s === 'loading') inner = P.ui.loading('list', 4);
       else if (s === 'error') inner = P.ui.error({ title: L('Search did not work', 'ಹುಡುಕಾಟ ಆಗಲಿಲ್ಲ'), body: esc(L('Check your internet and try again. Your search text is kept.', 'ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ನಿಮ್ಮ ಹುಡುಕಾಟ ಪಠ್ಯ ಉಳಿದಿದೆ.')) });
       else if (s === 'results') {
@@ -834,10 +935,10 @@
             ['TC-019', esc(L('A 200-character text pasted into the box', 'ಬಾಕ್ಸ್‌ಗೆ ಅಂಟಿಸಿದ 200 ಅಕ್ಷರದ ಪಠ್ಯ')), esc(L('The box keeps the first 80 characters and searches those; no error', 'ಬಾಕ್ಸ್ ಮೊದಲ 80 ಅಕ್ಷರ ಇಟ್ಟು ಅವನ್ನೇ ಹುಡುಕುತ್ತದೆ; ದೋಷ ಇಲ್ಲ')), 'ok'],
           ]);
       }
-      const body = `<div class="cu-wrap">${searchForm(ctx, q, { focus: s !== 'loading' && s !== 'error', ghost: s === 'start' || s === 'normal' })}${['results', 'veg', 'start', 'normal'].includes(s) ? vegSeg : ''}${inner}</div>`;
+      const body = `<div class="cu-wrap">${searchForm(ctx, q, { focus: s !== 'loading' && s !== 'error', ghost: s === 'start' || s === 'normal' || s === 'recent' })}${['results', 'veg', 'start', 'normal'].includes(s) ? vegSeg : ''}${inner}</div>`;
       return shell(ctx, { title: L('Search', 'ಹುಡುಕಿ'), back: ctx.href('customer/home'), body });
     },
-    mount(root, ctx) { wireSearchForms(root, ctx); },
+    mount(root, ctx) { wireSearchForms(root, ctx); if (ctx.state === 'results' && ctx.q.q) addRecent(ctx.q.q); },
   });
 
   /* ======================================================================
@@ -856,14 +957,16 @@
       : d.image ? `<div class="photo">${img(d.image, nm(d.name))}</div>` : phBox('', o.tcPh);
     const desc = d.description ? `<p class="cu-desc">${esc(nm(d.description))}</p>` : '';
     return `<article class="cu-dish ${d.available ? '' : 'is-off'} ${o.hl ? 'cu-hl' : ''}" data-dish="${d.key}">
-      <div class="cu-dish-tx"><span class="cu-vlabel ${d.isVeg ? 'v' : 'nv'}"${P.tcAttr(o.tcVeg)}>${P.vmark(d.isVeg)}${esc(d.isVeg ? L('Veg', 'ಸಸ್ಯಾಹಾರ') : L('Non-veg', 'ಮಾಂಸಾಹಾರ'))}</span><h3>${esc(nm(d.name))}</h3><div class="cu-price">${money(d.priceRupees)}</div>${desc}</div>
+      <div class="cu-dish-tx"><span class="cu-vlabel ${d.isVeg ? 'v' : 'nv'}"${P.tcAttr(o.tcVeg)}>${P.vmark(d.isVeg)}${esc(d.isVeg ? L('Veg', 'ಸಸ್ಯಾಹಾರ') : L('Non-veg', 'ಮಾಂಸಾಹಾರ'))}</span>${o.best ? `<span class="cu-best">${ic('flame')}${esc(L('Bestseller', 'ಹೆಚ್ಚು ಮಾರಾಟ'))}</span>` : ''}<h3>${esc(nm(d.name))}</h3><div class="cu-price">${money(d.priceRupees)}</div>${desc}</div>
       <div class="cu-media">${photo}${dishAct(k, d, n, o)}</div></article>`;
   }
   function khead(ctx, k, h, o = {}) {
     const today = (k.hours[NOW.day] || []).map((x) => `${fmtT(x.opens)}–${fmtT(x.closes)}`).join(', ') || L('Closed today', 'ಇಂದು ರಜೆ');
     const week = [1, 2, 3, 4, 5, 6, 7].map((d) => { const sl = (k.hours[d] || []).map((x) => `${fmtT(x.opens)}–${fmtT(x.closes)}`).join(', ') || L('Closed', 'ರಜೆ'); return `<span class="${d === NOW.day ? 'today' : ''}">${esc(L(...DAYS[d]))}</span><span class="${d === NOW.day ? 'today' : ''}">${esc(sl)}</span>`; }).join('');
     const phone = (k.contacts && k.contacts[0] && k.contacts[0].phone) || '';
-    return `<section class="card cu-khead"><div class="cu-ktitle"><h1>${esc(nm(k.name))}</h1>${phone ? `<a class="cu-call" href="tel:${esc(phone)}" aria-label="${esc(L(`Call the kitchen on ${phone}`, `ಅಡುಗೆಮನೆಗೆ ${phone} ಗೆ ಕರೆ ಮಾಡಿ`))}">${ic('phone')}</a>` : ''}</div>
+    const fav = o.guest ? `<a class="cu-fav" href="${ctx.href('customer/login')}" aria-label="${esc(L('Sign in to save this kitchen', 'ಈ ಅಡುಗೆಮನೆ ಉಳಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ'))}">${ic('heart')}</a>`
+      : `<button type="button" class="cu-fav" data-fav="${k.key}" aria-pressed="${favs().includes(k.key)}" aria-label="${esc(L('Favourite kitchen', 'ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆ'))}">${ic('heart')}</button>`;
+    return `<section class="card cu-khead"><div class="cu-ktitle"><h1>${esc(nm(k.name))}</h1>${fav}${phone ? `<a class="cu-call" href="tel:${esc(phone)}" aria-label="${esc(L(`Call the kitchen on ${phone}`, `ಅಡುಗೆಮನೆಗೆ ${phone} ಗೆ ಕರೆ ಮಾಡಿ`))}">${ic('phone')}</a>` : ''}</div>
       <div class="cu-kbadges">${typeBadge(k)}${pvBadge(k)}<span class="badge ${h.open ? 'open' : 'closed'}"${P.tcAttr(o.tcOpen)}>${h.open ? '<span class="dot"></span>' : ic('moon')}${esc(openTxt(h, true))}</span></div>
       <div class="cu-keta">${ic('bike')}<span>${esc(L('Delivery in about 40 min', 'ಸುಮಾರು 40 ನಿಮಿಷದಲ್ಲಿ ಡೆಲಿವರಿ'))}</span><span class="cu-dist">${ic('map-pin')}${km(k)}</span></div>
       <details class="cu-kmore"><summary>${ic('map-pin')}<span class="tx"><b>${esc(L('Address and hours', 'ವಿಳಾಸ ಮತ್ತು ಸಮಯ'))}</b><span>${esc(k.landmark || '')} · ${esc(today)}</span></span>${ic('chevron-down', 'chev')}</summary>
@@ -929,7 +1032,12 @@
       const hits = s === 'normal' || s === 'searched' ? (sq ? kitchenMatches(k, sq) : ctx.q.dish ? [ctx.q.dish] : []) : [];
       const hitDs = hits.map((key) => P.dishes(k.key).find((d) => d.key === key)).filter((d) => d && (!diet || (diet === 'veg' ? d.isVeg : !d.isVeg)));
       const top = hitDs.length ? `<section class="cu-cat" data-hits><div class="cu-cathead"><h2 class="section-title">${esc(sq ? L(`Matches for “${sq}”`, `“${sq}” ಗೆ ಹೊಂದುವವು`) : L('The dish you searched', 'ನೀವು ಹುಡುಕಿದ ಖಾದ್ಯ'))}</h2><span>${esc(L(`${hitDs.length} items`, `${hitDs.length} ಖಾದ್ಯಗಳು`))}</span></div>
-        <div class="card flat cu-dishes">${hitDs.map((d) => dishRow(ctx, k, d, qty(d), { closed: !h.open, hl: true })).join('')}</div></section>` : '';
+        <div class="card flat cu-dishes">${hitDs.map((d) => dishRow(ctx, k, d, qty(d), { closed: !h.open, hl: true, best: bestOf(k.key).includes(d.key) })).join('')}</div></section>` : '';
+      // Bestsellers first (22 Dec suggestion): the kitchen's most ordered dishes, from real orders.
+      const best = bestOf(k.key);
+      const bestDs = s === 'normal' && !hitDs.length ? best.map((key) => dishOf(k.key, key)).filter((d) => d && d.available && (!diet || (diet === 'veg' ? d.isVeg : !d.isVeg))) : [];
+      const bestSec = bestDs.length ? `<section class="cu-cat" data-best><div class="cu-cathead"><h2 class="section-title">${esc(L('Bestsellers', 'ಹೆಚ್ಚು ಮಾರಾಟವಾದವು'))}</h2><span>${esc(L('most ordered here', 'ಇಲ್ಲಿ ಹೆಚ್ಚು ಆರ್ಡರ್ ಆದವು'))}</span></div>
+        <div class="card flat cu-dishes">${bestDs.map((d) => dishRow(ctx, k, d, qty(d), { closed: !h.open, best: true })).join('')}</div></section>` : '';
       const cats = k.categories.map((c) => {
         let ds = c.dishes.filter((d) => !diet || (diet === 'veg' ? d.isVeg : !d.isVeg));
         if (s === 'no-photo' && c.key === 'meals-sweets') ds = ds.concat([{ key: 'dharwad-pedha', name: { en: 'Dharwad Pedha', kn: 'ಧಾರವಾಡ ಪೇಡ' }, priceRupees: 35, isVeg: true, available: true, image: '', description: { en: 'Milk sweet from Dharwad (2 pcs)', kn: 'ಧಾರವಾಡದ ಹಾಲಿನ ಸಿಹಿ (2)' } }]);
@@ -937,7 +1045,7 @@
         if (!ds.length) return '';
         return `<section class="cu-cat"><div class="cu-cathead"><h2 class="section-title">${esc(nm(c.name))}</h2><span>${esc(L(`${ds.length} items`, `${ds.length} ಖಾದ್ಯಗಳು`))}</span></div>
           <div class="card flat cu-dishes">${ds.map((d) => {
-            const o = { closed: !h.open, slow: s === 'slow', hl: (!hitDs.length && ctx.q.dish === d.key) || (s === 'max' && d.key === 'holige-2-pcs') };
+            const o = { closed: !h.open, slow: s === 'slow', best: best.includes(d.key), hl: (!hitDs.length && ctx.q.dish === d.key) || (s === 'max' && d.key === 'holige-2-pcs') };
             if (firstVeg && s === 'normal') { o.tcVeg = 'TC-250'; firstVeg = false; }
             if (!h.open && firstClosed) { o.tcClosed = 'TC-017'; firstClosed = false; }
             if (s === 'unavailable' && !d.available) o.tcSold = 'TC-028';
@@ -962,8 +1070,8 @@
       const stripTc = s === 'adding' ? ['TC-025', 'TC-256'] : s === 'max' ? 'TC-032' : null;
       const strip = mine ? cartStrip(ctx, cart, stripTc) : '';
       const maxNote = s === 'max' ? `<div class="cu-gut mt-2"><p class="cap"${P.tcAttr('TC-032')}><b>${esc(L('20 × Holige (2 pcs) = ₹1,200 · accepted', '20 × ಹೋಳಿಗೆ (2) = ₹1,200 · ಸ್ವೀಕೃತ'))}</b></p></div>` : '';
-      const menu = `${notes ? `<div class="cu-gut mt-3">${notes}</div>` : ''}${strip}${maxNote}${df}${top}${cats}<div style="height:24px"></div>`;
-      let body = `${hero}${khead(ctx, k, h, { tcOpen: s === 'normal' ? 'TC-250' : null })}<div class="cu-kgrid"><div>${menu}</div>${sideCart(ctx, cart, k, stripTc)}</div>`;
+      const menu = `${notes ? `<div class="cu-gut mt-3">${notes}</div>` : ''}${strip}${maxNote}${df}${top}${bestSec}${cats}<div style="height:24px"></div>`;
+      let body = `${hero}${khead(ctx, k, h, { tcOpen: s === 'normal' ? 'TC-250' : null, guest: !!ctx.guest })}<div class="cu-kgrid"><div>${menu}</div>${sideCart(ctx, cart, k, stripTc)}</div>`;
       if (s === 'large-text') body = `<div class="cu-zoom">${body}</div>`;
       const overlay = pend ? replaceSheet(ctx, calc(liveCart() && liveCart().lines.length ? liveCart() : SAMPLE), k, dishOf(pend.k, pend.d)) : '';
       return out(body, { overlay, count: s === 'adding' || s === 'max' || s === 'switch' ? cart.count : null });
@@ -972,6 +1080,8 @@
       const restored = keepScroll(root, ctx);
       const seed = ctx.state === 'adding' ? SAMPLE : ctx.state === 'max' ? DEMO_MAX : null;
       root.addEventListener('click', (e) => {
+        const fb = e.target.closest('[data-fav]');
+        if (fb) { e.preventDefault(); const on = toggleFav(fb.dataset.fav); FLASH = { text: on ? L('Saved to your favourite kitchens', 'ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆಗಳಿಗೆ ಉಳಿಸಲಾಗಿದೆ') : L('Removed from your favourite kitchens', 'ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆಗಳಿಂದ ತೆಗೆಯಲಾಗಿದೆ') }; refresh(ctx, ctx.state === 'searched' ? 'searched' : 'normal', { k: fb.dataset.fav }); return; }
         const b = e.target.closest('[data-add],[data-inc],[data-dec],[data-replace],[data-keep]');
         if (!b || b.disabled) return;
         e.preventDefault();
@@ -1083,6 +1193,15 @@
       return out(p.body, p.footer, c.count, c.k.key);
     },
     mount(root, ctx) {
+      // "Order again" (from home or an order): a new cart with that order's dishes at today's prices.
+      const ro = ctx.q.reorder && P.order(ctx.q.reorder);
+      if (ro) {
+        const c = fromOrder(ro.no);
+        store.set(KEY.cart, c);
+        FLASH = c.lines.length ? { text: L(`Cart filled from order #${ro.no}`, `ಆರ್ಡರ್ #${ro.no} ಇಂದ ಕಾರ್ಟ್ ತುಂಬಿಸಲಾಗಿದೆ`) } : { text: L('Those dishes are not on the menu any more', 'ಆ ಖಾದ್ಯಗಳು ಈಗ ಮೆನುವಿನಲ್ಲಿಲ್ಲ'), err: true };
+        location.replace(ctx.href('customer/cart', { state: 'normal' }));
+        return;
+      }
       keepScroll(root, ctx);
       root.addEventListener('click', (e) => {
         const b = e.target.closest('[data-inc],[data-dec],[data-clear],[data-place]');
@@ -1117,8 +1236,14 @@
       <a class="cu-addrow" href="${ctx.href('customer/addresses', { pick: 1 })}">${ic('plus')}${esc(L('Add or change address', 'ವಿಳಾಸ ಸೇರಿಸಿ ಅಥವಾ ಬದಲಿಸಿ'))}</a></div>`;
     const payHtml = `${sech(ic('wallet'), L('Payment', 'ಪಾವತಿ'))}<div class="cu-opts" role="radiogroup" aria-label="${esc(L('Payment', 'ಪಾವತಿ'))}"${P.tcAttr(o.tcPay)}>${payCard('cod', pay === 'cod')}${payCard('upi', pay === 'upi')}</div>`;
     const btn = o.btn ?? placeBtn(c, { pay, disabled: o.lock, tc: o.tcBtn, label: o.btnLabel });
+    // Note for the kitchen (22 Dec suggestion): optional, 140 characters, quick chips add common requests.
+    const nv = o.note ?? kNote();
+    const noteHtml = o.lock || o.hidePay ? '' : `${sech(ic('chef-hat'), L('Note for the kitchen', 'ಅಡುಗೆಮನೆಗೆ ಸೂಚನೆ'))}<div class="card pad stack cu-note" style="--g:8px">
+      <label class="sr-only" for="cu-note">${esc(L('Note for the kitchen', 'ಅಡುಗೆಮನೆಗೆ ಸೂಚನೆ'))}</label><textarea id="cu-note" rows="2" maxlength="${NOTE_MAX}" data-note placeholder="${esc(L('For example: less spicy, no onion', 'ಉದಾಹರಣೆಗೆ: ಕಡಿಮೆ ಖಾರ, ಈರುಳ್ಳಿ ಬೇಡ'))}">${esc(nv)}</textarea>
+      <div class="cu-tries">${NOTE_CHIPS.map(([en, kn]) => `<button type="button" class="chip" data-note-chip="${esc(L(en, kn))}"><span class="face">${ic('plus')}${esc(L(en, kn))}</span></button>`).join('')}</div>
+      <div class="cap muted cu-shead"><span>${esc(L('Optional. The kitchen sees it with your order.', 'ಐಚ್ಛಿಕ. ಅಡುಗೆಮನೆ ಇದನ್ನು ನಿಮ್ಮ ಆರ್ಡರ್ ಜೊತೆ ನೋಡುತ್ತದೆ.'))}</span><span data-note-n>${[...nv].length}/${NOTE_MAX}</span></div></div>`;
     const left = `${o.top || ''}<section class="card"${P.tcAttr(o.tcItems)}>${kstrip(c.k)}${o.linesHtml || c.lines.map((l) => lineRow(c.k, l, { readonly: true })).join('')}</section>${bill(c, o.tcBill)}${o.afterBill || ''}`;
-    const right = `${o.hideAddr ? '' : addrHtml}${o.hidePay ? '' : payHtml}${o.after || ''}${mob ? '' : btn}`;
+    const right = `${o.hideAddr ? '' : addrHtml}${o.hidePay ? '' : payHtml}${noteHtml}${o.after || ''}${mob ? '' : btn}`;
     return { body: `<div class="cu-wrap"><div class="cu-cols"><div class="stack" style="--g:14px">${left}</div><div class="stack" style="--g:14px">${right}</div></div></div>`, footer: mob ? btn : '' };
   }
   const BIG = { key: 'seafood-feast-50', name: { en: 'Seafood feast for 50', kn: 'ಸೀಫುಡ್ ಔತಣ (50 ಜನ)' }, priceRupees: 100000, isVeg: false };
@@ -1129,6 +1254,7 @@
     states: [
       { id: 'normal', label: 'Saved address and cash', kind: 'data', tcs: ['TC-034'] },
       { id: 'upi', label: 'UPI chosen', kind: 'data', tcs: [] },
+      { id: 'kitchen-note', label: 'Note for the kitchen (proposed)', kind: 'data', tcs: [] },
       { id: 'empty', label: 'Cart is empty', kind: 'empty', tcs: ['TC-035'] },
       { id: 'placing', label: 'Placing the order', kind: 'loading', tcs: [] },
       { id: 'no-landmark', label: 'Address without a landmark', kind: 'validation', tcs: ['TC-038'] },
@@ -1167,6 +1293,7 @@
       const c = live.count ? live : c0;
       let o = {};
       if (s === 'normal') o = { tcAddr: 'TC-034', top: c.sample ? `<p class="cap muted">${esc(L('Sample cart shown; add dishes to see your own.', 'ಮಾದರಿ ಕಾರ್ಟ್; ನಿಮ್ಮದು ನೋಡಲು ಖಾದ್ಯ ಸೇರಿಸಿ.'))} <span class="demo-tag">${esc(L('Sample', 'ಮಾದರಿ'))}</span></p>` : '' };
+      if (s === 'kitchen-note') o = { note: kNote() || L('Less spicy, no onion', 'ಕಡಿಮೆ ಖಾರ, ಈರುಳ್ಳಿ ಬೇಡ') };
       if (s === 'upi') o = { pay: 'upi', after: P.banner('info', esc(L('Next: pay the exact amount to the restaurant’s own UPI QR, then enter the 12-digit reference.', 'ಮುಂದೆ: ರೆಸ್ಟೋರೆಂಟ್‌ನ ಸ್ವಂತ UPI QR ಗೆ ನಿಖರ ಮೊತ್ತ ಪಾವತಿಸಿ, ನಂತರ 12 ಅಂಕಿಯ ರೆಫರೆನ್ಸ್ ನಮೂದಿಸಿ.')), { icon: 'qr-code' }) };
       if (s === 'placing') o = { btn: `<button type="button" class="btn btn-primary btn-lg cu-placebtn" disabled aria-busy="true"><span>${ic('loader-circle')} ${esc(L('Placing order…', 'ಆರ್ಡರ್ ಆಗುತ್ತಿದೆ…'))}</span><span class="amt">${money(c.total)}</span></button>` };
       if (s === 'restored') o = { top: P.banner('ok', esc(L('The page was reloaded: your cart, address and payment choice are kept.', 'ಪುಟ ಮರುಲೋಡ್ ಆಯಿತು: ನಿಮ್ಮ ಕಾರ್ಟ್, ವಿಳಾಸ ಮತ್ತು ಪಾವತಿ ಆಯ್ಕೆ ಉಳಿದಿವೆ.')), { tc: 'TC-257', icon: 'rotate-cw' }) };
@@ -1232,10 +1359,20 @@
     },
     mount(root, ctx) {
       keepScroll(root, ctx);
+      const ta = root.querySelector('[data-note]'), cnt = root.querySelector('[data-note-n]');
+      if (ta) {
+        const save = () => { if (ta.value.length > NOTE_MAX) ta.value = ta.value.slice(0, NOTE_MAX); store.set(KEY.note, ta.value); if (cnt) cnt.textContent = `${[...ta.value].length}/${NOTE_MAX}`; };
+        if (ctx.state === 'kitchen-note' && !kNote()) save();
+        ta.addEventListener('input', save);
+        root.querySelectorAll('[data-note-chip]').forEach((c) => c.addEventListener('click', () => {
+          const t = c.dataset.noteChip; if (ta.value.toLowerCase().includes(t.toLowerCase())) return;
+          ta.value = ta.value.trim() ? ta.value.trim().replace(/[,.]$/, '') + ', ' + t.charAt(0).toLowerCase() + t.slice(1) : t; save(); ta.focus();
+        }));
+      }
       root.addEventListener('click', (e) => {
         const b = e.target.closest('[data-pick-addr],[data-pick-pay],[data-place]');
         if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
-        if (b.hasAttribute('data-place')) { e.preventDefault(); if (ctx.state === 'normal' || ctx.state === 'upi' || ctx.state === 'restored' || ctx.state === 'kannada-address') doPlace(ctx, b); return; }
+        if (b.hasAttribute('data-place')) { e.preventDefault(); if (['normal', 'upi', 'restored', 'kannada-address', 'kitchen-note'].includes(ctx.state)) doPlace(ctx, b); return; }
         if (b.hasAttribute('data-pick-addr')) { if (P.address(b.dataset.pickAddr)) setPrefs({ addr: b.dataset.pickAddr }); b.parentElement.querySelectorAll('[data-pick-addr]').forEach((x) => { x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1; }); return; }
         setPrefs({ pay: b.dataset.pickPay });
         refresh(ctx, ctx.state === 'upi' ? 'normal' : ctx.state);
