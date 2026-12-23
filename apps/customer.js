@@ -999,6 +999,7 @@
       { id: 'unavailable', label: 'Sold-out dish', kind: 'edge', tcs: ['TC-028'] },
       { id: 'closed', label: 'Kitchen closed', kind: 'edge', tcs: ['TC-017'] },
       { id: 'searched', label: 'Opened from search: matches first', kind: 'data', tcs: [] },
+      { id: 'menu-updated', label: 'Menu changed by the kitchen (proposed)', kind: 'edge', tcs: ['TC-713'] },
       { id: 'switch', label: 'Dish from a second kitchen', kind: 'edge', tcs: ['TC-029', 'TC-255', 'TC-370'] },
       { id: 'no-photo', label: 'Dish without a photo', kind: 'edge', tcs: ['TC-033', 'TC-248'] },
       { id: 'slow', label: 'Slow network: text first', kind: 'edge', tcs: ['TC-249', 'TC-274'] },
@@ -1009,7 +1010,7 @@
     ],
     render(ctx) {
       const s = ctx.state, mob = ctx.device === 'mobile';
-      const FORCE = { adding: 'nagvekars', closed: 'nagvekars', unavailable: 'prameela', max: 'ammana-adige', switch: 'prameela', 'no-photo': 'new-rameshwaram', 'not-listed': 'sharavathi-home-meals', slow: 'nagvekars' };
+      const FORCE = { 'menu-updated': 'nagvekars', adding: 'nagvekars', closed: 'nagvekars', unavailable: 'prameela', max: 'ammana-adige', switch: 'prameela', 'no-photo': 'new-rameshwaram', 'not-listed': 'sharavathi-home-meals', slow: 'nagvekars' };
       const k = P.kitchen(FORCE[s] || ctx.q.k || 'nagvekars');
       const back = ctx.href('customer/home');
       const out = (body, o = {}) => shell(ctx, { title: mob ? undefined : (k ? nm(k.name) : L('Kitchen', 'ಅಡುಗೆಮನೆ')), back: mob ? undefined : back, body: body + takeFlash(), overlay: o.overlay }, o.count);
@@ -1040,6 +1041,8 @@
         <div class="card flat cu-dishes">${bestDs.map((d) => dishRow(ctx, k, d, qty(d), { closed: !h.open, best: true })).join('')}</div></section>` : '';
       const cats = k.categories.map((c) => {
         let ds = c.dishes.filter((d) => !diet || (diet === 'veg' ? d.isVeg : !d.isVeg));
+        // TC-713 (proposed): the kitchen raised a price and marked a dish sold out; the next load shows both.
+        if (s === 'menu-updated') ds = ds.map((d) => (d.key === 'bangda-tawa-fry' ? { ...d, priceRupees: 190 } : d.key === 'prawns-ghee-roast' ? { ...d, available: false } : d));
         if (s === 'no-photo' && c.key === 'meals-sweets') ds = ds.concat([{ key: 'dharwad-pedha', name: { en: 'Dharwad Pedha', kn: 'ಧಾರವಾಡ ಪೇಡ' }, priceRupees: 35, isVeg: true, available: true, image: '', description: { en: 'Milk sweet from Dharwad (2 pcs)', kn: 'ಧಾರವಾಡದ ಹಾಲಿನ ಸಿಹಿ (2)' } }]);
         if (hitDs.length) ds = ds.filter((d) => !hits.includes(d.key));
         if (!ds.length) return '';
@@ -1060,6 +1063,7 @@
       if (s === 'closed') notes = P.banner('off', `<b>${esc(L('Closed now', 'ಈಗ ಮುಚ್ಚಿದೆ'))}</b><br>${esc(L(`It is 4:00 pm. Nagvekar’s opens today at ${fmtT('18:30')}. You can see the menu; Add buttons are off until then.`, `ಈಗ ಮಧ್ಯಾಹ್ನ 4:00. ನಾಗ್ವೇಕರ್ಸ್ ಇಂದು ${fmtT('18:30')} ಕ್ಕೆ ತೆರೆಯುತ್ತದೆ. ಮೆನು ನೋಡಬಹುದು; ಅಲ್ಲಿಯವರೆಗೆ ಸೇರಿಸುವ ಬಟನ್ ಆಫ್.`))}`, { tc: 'TC-017', icon: 'moon' });
       if (s === 'unavailable') notes = P.banner('info', esc(L('Pomfret Tandoor is sold out today: it shows greyed out and cannot be added.', 'ಪಾಂಪ್ಲೆಟ್ ತಂದೂರ್ ಇಂದು ಖಾಲಿಯಾಗಿದೆ: ಬೂದು ಬಣ್ಣದಲ್ಲಿ ಕಾಣುತ್ತದೆ, ಸೇರಿಸಲಾಗದು.')), { tc: 'TC-028', icon: 'ban' });
       if (s === 'max') notes = P.banner('warn', `<b>${esc(L('At most 20 of one dish', 'ಒಂದು ಖಾದ್ಯ ಗರಿಷ್ಠ 20'))}</b><br>${esc(L('Holige (2 pcs) is at 20, so + is off. For more, call the kitchen.', 'ಹೋಳಿಗೆ (2) 20 ಆಗಿದೆ, ಆದ್ದರಿಂದ + ಆಫ್. ಹೆಚ್ಚು ಬೇಕಾದರೆ ಅಡುಗೆಮನೆಗೆ ಕರೆ ಮಾಡಿ.'))}`, { tc: 'TC-026' });
+      if (s === 'menu-updated') notes = P.banner('info', `<b>${esc(L('Menu updated by the kitchen just now', 'ಅಡುಗೆಮನೆ ಈಗಷ್ಟೇ ಮೆನು ಬದಲಿಸಿದೆ'))}</b><br>${esc(L('Bangda Tawa Fry is now ₹190 (was ₹180) and Prawns Ghee Roast is sold out. This load shows both, and checkout uses the new price.', 'ಬಂಗುಡೆ ತವಾ ಫ್ರೈ ಈಗ ₹190 (ಹಿಂದೆ ₹180), ಪ್ರಾನ್ಸ್ ಘೀ ರೋಸ್ಟ್ ಖಾಲಿಯಾಗಿದೆ. ಈ ಲೋಡ್ ಎರಡನ್ನೂ ತೋರಿಸುತ್ತದೆ; ಚೆಕ್‌ಔಟ್ ಹೊಸ ಬೆಲೆ ಬಳಸುತ್ತದೆ.'))}`, { tc: 'TC-713', icon: 'refresh-cw' });
       if (s === 'adding') notes = P.banner('ok', esc(L('Back from the cart: your dishes are still here.', 'ಕಾರ್ಟ್‌ನಿಂದ ಹಿಂತಿರುಗಿದ್ದೀರಿ: ನಿಮ್ಮ ಖಾದ್ಯಗಳು ಇಲ್ಲೇ ಇವೆ.')), { tc: 'TC-256', icon: 'undo-2' });
       if (s === 'slow') notes = P.banner('info', `<b>${esc(L('Slow network', 'ನಿಧಾನ ನೆಟ್‌ವರ್ಕ್'))}</b><br>${esc(L('Names and prices come first; photos load after. You can add dishes now.', 'ಹೆಸರು ಮತ್ತು ಬೆಲೆ ಮೊದಲು ಬರುತ್ತವೆ; ಫೋಟೋ ನಂತರ. ಈಗಲೇ ಖಾದ್ಯ ಸೇರಿಸಬಹುದು.'))}`, { tc: 'TC-249', icon: 'signal-low' })
         + `<p class="cap muted mt-2"${P.tcAttr('TC-274')}>${esc(L(`This menu’s ${P.dishes(k.key).length + 1} photos are small WebP files, about ${PHOTO_KB[k.key] || 250} KB in all (budget to confirm).`, `ಈ ಮೆನುವಿನ ${P.dishes(k.key).length + 1} ಫೋಟೋಗಳು ಸಣ್ಣ WebP ಫೈಲ್‌ಗಳು, ಒಟ್ಟು ಸುಮಾರು ${PHOTO_KB[k.key] || 250} KB (ಮಿತಿ ದೃಢೀಕರಿಸಬೇಕು).`))}</p>`;
@@ -1255,6 +1259,7 @@
       { id: 'normal', label: 'Saved address and cash', kind: 'data', tcs: ['TC-034'] },
       { id: 'upi', label: 'UPI chosen', kind: 'data', tcs: [] },
       { id: 'kitchen-note', label: 'Note for the kitchen (proposed)', kind: 'data', tcs: [] },
+      { id: 'too-many', label: 'Too many attempts (proposed)', kind: 'validation', tcs: ['TC-711'] },
       { id: 'empty', label: 'Cart is empty', kind: 'empty', tcs: ['TC-035'] },
       { id: 'placing', label: 'Placing the order', kind: 'loading', tcs: [] },
       { id: 'no-landmark', label: 'Address without a landmark', kind: 'validation', tcs: ['TC-038'] },
@@ -1293,6 +1298,7 @@
       const c = live.count ? live : c0;
       let o = {};
       if (s === 'normal') o = { tcAddr: 'TC-034', top: c.sample ? `<p class="cap muted">${esc(L('Sample cart shown; add dishes to see your own.', 'ಮಾದರಿ ಕಾರ್ಟ್; ನಿಮ್ಮದು ನೋಡಲು ಖಾದ್ಯ ಸೇರಿಸಿ.'))} <span class="demo-tag">${esc(L('Sample', 'ಮಾದರಿ'))}</span></p>` : '' };
+      if (s === 'too-many') o = { lock: true, btnLabel: L('Wait a minute', 'ಒಂದು ನಿಮಿಷ ಕಾಯಿರಿ'), top: P.banner('err', `<b>${esc(L('Too many attempts, wait a minute', 'ಹೆಚ್ಚು ಪ್ರಯತ್ನಗಳು, ಒಂದು ನಿಮಿಷ ಕಾಯಿರಿ'))}</b><br>${esc(L('This account tried to place 30 orders in the last minute, so new orders are paused for a minute. Orders already placed are not affected. Place order turns back on at 19:42.', 'ಈ ಖಾತೆ ಕಳೆದ ಒಂದು ನಿಮಿಷದಲ್ಲಿ 30 ಆರ್ಡರ್ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಿದೆ, ಆದ್ದರಿಂದ ಹೊಸ ಆರ್ಡರ್ ಒಂದು ನಿಮಿಷ ನಿಲ್ಲಿಸಲಾಗಿದೆ. ಈಗಾಗಲೇ ಮಾಡಿದ ಆರ್ಡರ್‌ಗಳಿಗೆ ಏನೂ ಆಗುವುದಿಲ್ಲ. 19:42 ಕ್ಕೆ "ಆರ್ಡರ್ ಮಾಡಿ" ಮತ್ತೆ ಚಾಲೂ.'))}`, { tc: 'TC-711', icon: 'gauge' }) };
       if (s === 'kitchen-note') o = { note: kNote() || L('Less spicy, no onion', 'ಕಡಿಮೆ ಖಾರ, ಈರುಳ್ಳಿ ಬೇಡ') };
       if (s === 'upi') o = { pay: 'upi', after: P.banner('info', esc(L('Next: pay the exact amount to the restaurant’s own UPI QR, then enter the 12-digit reference.', 'ಮುಂದೆ: ರೆಸ್ಟೋರೆಂಟ್‌ನ ಸ್ವಂತ UPI QR ಗೆ ನಿಖರ ಮೊತ್ತ ಪಾವತಿಸಿ, ನಂತರ 12 ಅಂಕಿಯ ರೆಫರೆನ್ಸ್ ನಮೂದಿಸಿ.')), { icon: 'qr-code' }) };
       if (s === 'placing') o = { btn: `<button type="button" class="btn btn-primary btn-lg cu-placebtn" disabled aria-busy="true"><span>${ic('loader-circle')} ${esc(L('Placing order…', 'ಆರ್ಡರ್ ಆಗುತ್ತಿದೆ…'))}</span><span class="amt">${money(c.total)}</span></button>` };

@@ -447,7 +447,7 @@
     const items = ids.map((id) => {
       const t = P.tc(id); if (!t) return `<div class="tc"><span class="id">${id}</span> (not in sheet)</div>`;
       const ty = t.type.split(' ')[0];
-      return `<div class="tc" data-id="${id}"><div class="row"><span class="id">${id}</span><span class="tc-type ${ty}">${esc(t.type)}</span><span class="fchip">${t.f}</span><span class="pchip">${esc(t.avail.split(';')[0])}</span></div><div class="mt-1"><b>${esc(t.title)}</b></div><div class="exp"><b>Expected:</b> ${esc(t.exp)}</div>${t.data ? `<div class="exp"><b>Data:</b> ${esc(t.data)}</div>` : ''}</div>`;
+      return `<div class="tc" data-id="${id}"><div class="row"><span class="id">${id}</span><span class="tc-type ${ty}">${esc(t.type)}</span><span class="fchip">${t.f}</span>${t.proposed ? '<span class="pchip" style="background:#ffedd5;color:#9a3412">Proposed</span>' : ''}<span class="pchip">${esc(t.avail.split(';')[0])}</span></div><div class="mt-1"><b>${esc(t.title)}</b></div><div class="exp"><b>Expected:</b> ${esc(t.exp)}</div>${t.data ? `<div class="exp"><b>Data:</b> ${esc(t.data)}</div>` : ''}</div>`;
     }).join('');
     return `<aside class="tcpanel"><header>${ic('list-checks')}<h3>Test cases shown in “${esc(s.label)}”</h3></header>${items || '<div class="tc muted">This state shows the screen itself; its test cases are listed on the other states.</div>'}<div class="tc muted small">Click a test case to highlight where the screen shows it.</div></aside>`;
   }

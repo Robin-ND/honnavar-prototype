@@ -395,6 +395,7 @@
       { id: 'op-1035', label: 'Cancelled: delivery problem (1035)', kind: 'edge', tcs: ['TC-458'] },
       { id: 'not-delivered', label: 'Could not deliver (1036)', kind: 'edge', tcs: ['TC-459'] },
       { id: 'offline', label: 'Connection lost', kind: 'offline', tcs: ['TC-059'] },
+      { id: 'msgs-delayed', label: 'SMS and WhatsApp delayed (proposed)', kind: 'edge', tcs: ['TC-712'] },
       { id: 'other', label: "Another customer's order", kind: 'denied', tcs: ['TC-058', 'TC-672'] },
       { id: 'deleted-customer', label: "Deleted customer's order", kind: 'denied', tcs: ['TC-682', 'TC-502'] },
       { id: 'loading', label: 'Loading', kind: 'loading', tcs: [] },
@@ -418,6 +419,7 @@
         const banners = [];
         if (s === 'kitchen-alert') banners.push(P.banner('warn', `<b>${L('The kitchen has not opened your order yet', 'ಅಡುಗೆಮನೆ ಇನ್ನೂ ನಿಮ್ಮ ಆರ್ಡರ್ ತೆರೆದಿಲ್ಲ')}</b><br>${L(`${C.kName(o)}'s app is signed out, so our team has been alerted and is phoning the kitchen now.`, `${C.kName(o)} ಆ್ಯಪ್ ಸೈನ್ ಔಟ್ ಆಗಿದೆ, ಆದ್ದರಿಂದ ನಮ್ಮ ತಂಡಕ್ಕೆ ಎಚ್ಚರಿಕೆ ಬಂದಿದೆ ಮತ್ತು ಅಡುಗೆಮನೆಗೆ ಈಗ ಕರೆ ಮಾಡುತ್ತಿದೆ.`)}`, { tc: 'TC-426', icon: 'phone-call' }));
         if (s === 'rider-changed') banners.push(P.banner('info', `<b>${L('Your rider changed', 'ನಿಮ್ಮ ರೈಡರ್ ಬದಲಾಗಿದ್ದಾರೆ')}</b><br>${L('Ravi Naik was reassigned by our team. Manjunath Harikantra (9000000204) is now bringing your order.', 'ನಮ್ಮ ತಂಡ ರವಿ ನಾಯ್ಕ್ ಅವರನ್ನು ಬೇರೆ ಕೆಲಸಕ್ಕೆ ಕಳುಹಿಸಿದೆ. ಈಗ ಮಂಜುನಾಥ್ ಹರಿಕಾಂತ್ರ (9000000204) ನಿಮ್ಮ ಆರ್ಡರ್ ತರುತ್ತಿದ್ದಾರೆ.')}`, { tc: 'TC-061', icon: 'repeat' }));
+        if (s === 'msgs-delayed') banners.push(P.banner('info', `<b>${L('SMS and WhatsApp updates are delayed', 'SMS ಮತ್ತು WhatsApp ಮಾಹಿತಿ ತಡವಾಗಿದೆ')}</b><br>${L('Our message services are down for a few minutes. Your order is going ahead as normal and this screen stays up to date. Each missed update reaches you once, in order, when the service is back.', 'ನಮ್ಮ ಸಂದೇಶ ಸೇವೆ ಕೆಲವು ನಿಮಿಷ ಸ್ಥಗಿತವಾಗಿದೆ. ನಿಮ್ಮ ಆರ್ಡರ್ ಎಂದಿನಂತೆ ನಡೆಯುತ್ತಿದೆ, ಈ ಪರದೆ ತಾಜಾ ಆಗಿರುತ್ತದೆ. ತಪ್ಪಿದ ಪ್ರತಿ ಮಾಹಿತಿ ಸೇವೆ ಮರಳಿದಾಗ ಕ್ರಮವಾಗಿ ಒಮ್ಮೆ ತಲುಪುತ್ತದೆ.')}`, { tc: 'TC-712', icon: 'message-square-warning' }));
         if (s === 'offline') banners.push(P.banner('off', `<b>${L('Connection lost', 'ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿದೆ')}</b><br>${L(`Showing the last status from ${C.T(o, 6)}. It refreshes by itself when you are back online.`, `${C.T(o, 6)} ರ ಕೊನೆಯ ಸ್ಥಿತಿ ತೋರಿಸಲಾಗುತ್ತಿದೆ. ಮತ್ತೆ ಆನ್‌ಲೈನ್ ಬಂದಾಗ ತಾನಾಗಿಯೇ ಅಪ್‌ಡೇಟ್ ಆಗುತ್ತದೆ.`)}`, { tc: 'TC-059', icon: 'wifi-off' }));
         const st = o.status;
         const showRider = ['picked_up'].includes(st);
