@@ -630,6 +630,13 @@
 /* ---------- Cancel before acceptance; refunds (F-C10) ---------- */
 (function () {
   const P = window.P, { esc, icon: ic, L } = P, C = P.co;
+  const cancelLive = (o) => {
+    o.status = 'cancelled'; o.reason = '';
+    try {
+      const a = JSON.parse(localStorage.getItem('hp.cust.orders') || '[]');
+      if (Array.isArray(a)) { a.forEach((x) => { if (x && x.no === o.no) { x.status = 'cancelled'; x.reason = ''; } }); localStorage.setItem('hp.cust.orders', JSON.stringify(a)); }
+    } catch (e) { /* storage blocked: cancelled for this visit only */ }
+  };
   P.screen({
     id: 'customer/cancel', app: 'customer', order: 45, flow: 'F-C10', features: ['F-C10', 'F-X07'], title: ['Cancel order', 'ಆರ್ಡರ್ ರದ್ದುಮಾಡಿ'], tab: 'orders', roles: ['Customer (own orders only)'], next: ['customer/order'],
     states: [
@@ -646,9 +653,14 @@
       { id: 'error', label: 'Could not cancel', kind: 'error', tcs: [] },
     ],
     render(ctx) {
-      const s = ctx.state;
+      let s = ctx.state;
       const ACTIVE = ['placed', 'accepted', 'preparing', 'ready', 'picked_up'];
-      const o = C.pickOrder({ accepted: 1019, 'no-reason': 1019, picked: 1027, 'late-done': 1019, race: 1018, already: 1033 }[s] || (ctx.q.no && ACTIVE.includes(P.order(ctx.q.no)?.status) ? ctx.q.no : 1015));
+      // An order placed in this browser: cancelling it really cancels it (kept with the other live orders).
+      const qo = ctx.q.no ? P.order(ctx.q.no) : null, live = !!(qo && qo.live), doneish = s === 'done' || s === 'late-done';
+      if (live && doneish && ACTIVE.includes(qo.status)) cancelLive(qo);
+      if (live && !doneish && qo.status === 'cancelled') s = 'already';
+      const fixed = { accepted: 1019, 'no-reason': 1019, picked: 1027, 'late-done': 1019, race: 1018, already: 1033 }[s];
+      const o = live ? qo : C.pickOrder(fixed || (qo && ACTIVE.includes(qo.status) ? qo.no : 1015));
       const late = o.status !== 'placed';
       const back = ctx.href('customer/order', { no: o.no });
       const wrap = (body) => C.page(ctx, { title: L('Cancel order', 'ಆರ್ಡರ್ ರದ್ದುಮಾಡಿ'), sub: L(`Order #${o.no}`, `ಆರ್ಡರ್ #${o.no}`), back, tab: 'orders', body: `<div class="stack" style="--g:14px;max-width:640px;width:100%;margin:0 auto">${body}</div>` });
@@ -657,8 +669,9 @@
       const callSup = P.btn(L('Call support to cancel', 'ರದ್ದುಮಾಡಲು ಸಹಾಯವಾಣಿಗೆ ಕರೆ'), { kind: 'sea', icon: 'phone', href: 'tel:' + C.SUPPORT, block: true });
       if (s === 'other') return wrap(P.ui.denied({ title: L('You can cancel only your own orders', 'ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳನ್ನು ಮಾತ್ರ ರದ್ದುಮಾಡಬಹುದು'), body: L('A cancel for order #1016 (another customer’s) was refused. Nothing changed.', 'ಆರ್ಡರ್ #1016 (ಬೇರೆ ಗ್ರಾಹಕರದು) ರದ್ದತಿ ತಿರಸ್ಕೃತ. ಏನೂ ಬದಲಾಗಿಲ್ಲ.'), tc: 'TC-087', action: P.btn(L('My orders', 'ನನ್ನ ಆರ್ಡರ್‌ಗಳು'), { href: ctx.href('customer/orders'), icon: 'receipt-text' }) }) + C.asWho(C.ME));
       if (s === 'done' && !ctx.q.late) return wrap(P.ui.success({ title: L(`Order #${o.no} cancelled`, `ಆರ್ಡರ್ #${o.no} ರದ್ದಾಗಿದೆ`), body: L(`${C.kName(o)} has been told. You get one message about it.`, `${C.kName(o)} ಗೆ ತಿಳಿಸಲಾಗಿದೆ. ಇದರ ಬಗ್ಗೆ ನಿಮಗೆ ಒಂದು ಸಂದೇಶ ಬರುತ್ತದೆ.`), tc: 'TC-083', action: P.btn(L('Find something else', 'ಬೇರೆ ಏನಾದರೂ ಹುಡುಕಿ'), { href: ctx.href('customer/home'), icon: 'utensils' }) })
-        + `<div class="card co-card"${P.tcAttr(['TC-083', 'TC-089'])}><h3>${L('Refund', 'ಮರುಪಾವತಿ')}</h3><dl class="kv"><dt>${L('Amount', 'ಮೊತ್ತ')}</dt><dd>${P.money(o.total)}</dd><dt>${L('Status', 'ಸ್ಥಿತಿ')}</dt><dd>${L('Recorded', 'ದಾಖಲಾಗಿದೆ')}</dd><dt>${L('UPI refund reference', 'UPI ಮರುಪಾವತಿ ಉಲ್ಲೇಖ')}</dt><dd class="num">434812345678</dd></dl><p class="cap muted mt-2">${L(`Reference given by ${C.kName(o)} for its UPI refund (demo: no money moves).`, `${C.kName(o)} ನೀಡಿದ UPI ಮರುಪಾವತಿ ಉಲ್ಲೇಖ (ಡೆಮೊ: ಹಣ ವರ್ಗಾವಣೆ ಇಲ್ಲ).`)}</p></div>`
-        + `<p class="small muted"${P.tcAttr('TC-086')}>${ic('info', 'i-14')} ${L('Cancel was tapped twice: only one cancellation and one message were made.', 'ರದ್ದುಮಾಡಿ ಎರಡು ಬಾರಿ ಒತ್ತಲಾಗಿದೆ: ಒಂದೇ ರದ್ದತಿ ಮತ್ತು ಒಂದೇ ಸಂದೇಶ.')}</p>`);
+        + (upi ? `<div class="card co-card"${P.tcAttr(['TC-083', 'TC-089'])}><h3>${L('Refund', 'ಮರುಪಾವತಿ')}</h3><dl class="kv"><dt>${L('Amount', 'ಮೊತ್ತ')}</dt><dd>${P.money(o.total)}</dd><dt>${L('Status', 'ಸ್ಥಿತಿ')}</dt><dd>${L('Recorded', 'ದಾಖಲಾಗಿದೆ')}</dd><dt>${L('UPI refund reference', 'UPI ಮರುಪಾವತಿ ಉಲ್ಲೇಖ')}</dt><dd class="num">434812345678</dd></dl><p class="cap muted mt-2">${L(`Reference given by ${C.kName(o)} for its UPI refund (demo: no money moves).`, `${C.kName(o)} ನೀಡಿದ UPI ಮರುಪಾವತಿ ಉಲ್ಲೇಖ (ಡೆಮೊ: ಹಣ ವರ್ಗಾವಣೆ ಇಲ್ಲ).`)}</p></div>`
+          : `<div class="card co-card"><h3>${L('Payment', 'ಪಾವತಿ')}</h3><dl class="kv"><dt>${L('Method', 'ವಿಧಾನ')}</dt><dd>${L('Cash on delivery', 'ತಲುಪಿದಾಗ ನಗದು')}</dd><dt>${L('Amount', 'ಮೊತ್ತ')}</dt><dd>${P.money(o.total)}</dd><dt>${L('Refund', 'ಮರುಪಾವತಿ')}</dt><dd>${L('Not needed', 'ಅಗತ್ಯವಿಲ್ಲ')}</dd></dl><p class="cap muted mt-2">${L('You chose cash on delivery and nothing was paid, so there is nothing to refund.', 'ನೀವು ತಲುಪಿದಾಗ ನಗದು ಆರಿಸಿದ್ದೀರಿ, ಏನೂ ಪಾವತಿಸಿಲ್ಲ; ಆದ್ದರಿಂದ ಮರುಪಾವತಿ ಇಲ್ಲ.')}</p></div>`)
+        + (ctx.q.no ? '' : `<p class="small muted"${P.tcAttr('TC-086')}>${ic('info', 'i-14')} ${L('Cancel was tapped twice: only one cancellation and one message were made.', 'ರದ್ದುಮಾಡಿ ಎರಡು ಬಾರಿ ಒತ್ತಲಾಗಿದೆ: ಒಂದೇ ರದ್ದತಿ ಮತ್ತು ಒಂದೇ ಸಂದೇಶ.')}</p>`));
       const REASONS = [['changed', L('I changed my mind', 'ನನ್ನ ಮನಸ್ಸು ಬದಲಾಯಿತು')], ['mistake', L('Ordered by mistake', 'ತಪ್ಪಾಗಿ ಆರ್ಡರ್ ಮಾಡಿದೆ')], ['slow', L('It is taking too long', 'ತುಂಬಾ ಸಮಯ ಆಗುತ್ತಿದೆ')], ['address', L('Wrong delivery address', 'ತಪ್ಪು ಡೆಲಿವರಿ ವಿಳಾಸ')], ['other', L('Other reason', 'ಬೇರೆ ಕಾರಣ')]];
       const lateRefund = upi ? L(`You paid ${P.money(o.total)} by UPI. The kitchen has started, so our team decides the refund and tells you, usually within a day.`, `ನೀವು UPI ಮೂಲಕ ${P.money(o.total)} ಪಾವತಿಸಿದ್ದೀರಿ. ಅಡುಗೆಮನೆ ಆರಂಭಿಸಿರುವುದರಿಂದ ಮರುಪಾವತಿಯನ್ನು ನಮ್ಮ ತಂಡ ನಿರ್ಧರಿಸಿ ತಿಳಿಸುತ್ತದೆ, ಸಾಮಾನ್ಯವಾಗಿ ಒಂದು ದಿನದೊಳಗೆ.`) : L('Cash on delivery: you pay nothing.', 'ತಲುಪಿದಾಗ ನಗದು: ನೀವು ಏನೂ ಪಾವತಿಸಬೇಕಿಲ್ಲ.');
       if (s === 'late-done' || (s === 'done' && ctx.q.late)) return wrap(P.ui.success({ title: L(`Order #${o.no} cancelled`, `ಆರ್ಡರ್ #${o.no} ರದ್ದಾಗಿದೆ`), body: L(`${C.kName(o)}, the rider and our team have been told. You get one message about it.`, `${C.kName(o)}, ರೈಡರ್ ಮತ್ತು ನಮ್ಮ ತಂಡಕ್ಕೆ ತಿಳಿಸಲಾಗಿದೆ. ಇದರ ಬಗ್ಗೆ ನಿಮಗೆ ಒಂದು ಸಂದೇಶ ಬರುತ್ತದೆ.`), action: P.btn(L('Find something else', 'ಬೇರೆ ಏನಾದರೂ ಹುಡುಕಿ'), { href: ctx.href('customer/home'), icon: 'utensils' }) })

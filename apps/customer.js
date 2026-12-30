@@ -25,19 +25,7 @@
   .cu-h:lang(kn) { font-size: 23px; line-height: var(--lh-tight-kn); letter-spacing: 0; }
   .cu-h em { font-style: normal; color: var(--tile-600); }
   .cu-search .input { padding-right: 4px; }
-  /* 22 Dec suggestions: order again, bestsellers, favourites, recent searches, note for the kitchen */
-  .cu-again { margin: 10px var(--gutter) 0; }
-  .cu-again .row1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-  .cu-again .row1 h2 { font-size: 15px; font-weight: 740; display: flex; align-items: center; gap: 6px; }
-  .cu-again .row1 h2 .lucide { width: 18px; height: 18px; color: var(--tile-600); }
-  .cu-acard { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
-  .cu-acard + .cu-acard { border-top: 1px solid var(--line); }
-  .cu-acard .th { width: 52px; height: 52px; border-radius: 12px; overflow: hidden; flex: none; background: var(--tile-50); }
-  .cu-acard .th img { width: 100%; height: 100%; object-fit: cover; }
-  .cu-acard .tx { flex: 1; min-width: 0; }
-  .cu-acard .tx b { display: block; font-size: 15.5px; }
-  .cu-acard .tx span { display: block; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cu-acard .btn { flex: none; min-height: 44px; padding: 0 14px; }
+  /* 22 Dec suggestions: bestsellers, favourites, recent searches, note for the kitchen */
   .cu-best { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 700; color: #9a3412; background: #ffedd5; border-radius: 999px; padding: 2px 8px 2px 6px; margin-left: 6px; vertical-align: middle; }
   .cu-best .lucide { width: 14px; height: 14px; }
   .cu-fav { width: 48px; height: 48px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--surface-2, #f5efe6); color: var(--ink-2); border: 0; }
@@ -603,16 +591,6 @@
     const fv = o.favs || [];
     return `<div class="card cu-klist ${o.cls || ''}"${P.tcAttr(o.tc)}>${list.map(({ k, h }) => krow(ctx, k, { h, diet: f.diet, fav: fv.includes(k.key) })).join('')}${o.extraRows || ''}</div>`;
   }
-  // "Order again" for a returning customer (22 Dec suggestion): the last two delivered orders, from different kitchens.
-  function againStrip(ctx) {
-    const seen = new Set(), list = [];
-    [...D.orders].reverse().forEach((o) => { if (o.customer === me() && o.status === 'delivered' && !seen.has(o.kitchen) && P.kitchen(o.kitchen)) { seen.add(o.kitchen); list.push(o); } });
-    if (!list.length) return '';
-    const card = (o) => { const k = P.kitchen(o.kitchen), items = o.items.map((it) => { const d = P.dishes(o.kitchen).find((x) => x.name.en === it.name); return `${d ? nm(d.name) : it.name} × ${it.qty}`; }).join(', ');
-      return `<div class="cu-acard"><span class="th">${img(k.image)}</span><span class="tx"><b>${esc(nm(k.name))}</b><span>${esc(items)}</span><span>${esc(L(`Order #${o.no} · ${money(o.total)}`, `ಆರ್ಡರ್ #${o.no} · ${money(o.total)}`))}</span></span>${P.btn(L('Order again', 'ಮತ್ತೆ ಆರ್ಡರ್'), { href: ctx.href('customer/cart', { reorder: o.no }), kind: 'tonal', icon: 'rotate-ccw' })}</div>`; };
-    return `<section class="cu-again" aria-label="${esc(L('Order again', 'ಮತ್ತೆ ಆರ್ಡರ್'))}"><div class="row1"><h2>${ic('rotate-ccw')}${esc(L('Order again', 'ಮತ್ತೆ ಆರ್ಡರ್'))}</h2></div><div class="card">${list.slice(0, 2).map(card).join('')}</div></section>`;
-  }
-
   P.screen({
     id: 'customer/home', app: 'customer', order: 10, flow: 'F-C02', features: ['F-C02', 'F-X02', 'F-X03', 'F-X05'], tab: 'home',
     title: ['Home: kitchens near you', 'ಮುಖಪುಟ: ಹತ್ತಿರದ ಅಡುಗೆಮನೆಗಳು'], roles: ['Customer', 'Not signed in'], next: ['customer/kitchen', 'customer/search'],
@@ -676,14 +654,13 @@
       }
       const ong = (s === 'normal' || s === 'filtered') && !ctx.boot && !ctx.guest ? ongoing(ctx) : '';
       const signedIn = !ctx.guest && !ctx.fresh, fv = signedIn ? favs() : [];
-      const again = s === 'normal' && signedIn && !ctx.boot && !f.diet && !f.type && !f.fav ? againStrip(ctx) : '';
       const listHtml = list.length || extraRows
         ? `${klist(ctx, list, f, { tc, extraRows, favs: fv })}<p class="cu-list-end"${s === 'filtered' ? P.tcAttr('TC-014') : ''}>${esc(f.open || f.diet || f.pv || f.type || f.fav
           ? f.fav ? L(`${list.length} favourite kitchens · tap the heart on a kitchen to add or remove`, `${list.length} ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆಗಳು · ಸೇರಿಸಲು ಅಥವಾ ತೆಗೆಯಲು ಅಡುಗೆಮನೆಯ ಹೃದಯ ಚಿಹ್ನೆ ಒತ್ತಿ`) : L(`${list.length} kitchens match · nearest first`, `${list.length} ಅಡುಗೆಮನೆಗಳು ಹೊಂದುತ್ತವೆ · ಹತ್ತಿರದವು ಮೊದಲು`)
           : L(`Showing all ${list.length} kitchens · nearest first, closed kitchens last`, `ಎಲ್ಲಾ ${list.length} ಅಡುಗೆಮನೆಗಳು · ಹತ್ತಿರದವು ಮೊದಲು, ಮುಚ್ಚಿದವು ಕೊನೆಗೆ`))}</p>`
         : f.fav ? P.ui.empty({ icon: 'heart', title: L('No favourite kitchens yet', 'ಇನ್ನೂ ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆ ಇಲ್ಲ'), body: esc(L('Open a kitchen and tap the heart to keep it here.', 'ಅಡುಗೆಮನೆ ತೆರೆದು ಹೃದಯ ಚಿಹ್ನೆ ಒತ್ತಿ; ಅದು ಇಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.')), action: P.btn(L('See all kitchens', 'ಎಲ್ಲಾ ಅಡುಗೆಮನೆ ನೋಡಿ'), { href: ctx.href('customer/home'), kind: 'secondary' }) })
         : P.ui.empty({ icon: 'search-x', title: L('No kitchen matches these filters', 'ಈ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವ ಅಡುಗೆಮನೆಯೂ ಹೊಂದುವುದಿಲ್ಲ'), body: esc(L('Try fewer filters.', 'ಕಡಿಮೆ ಫಿಲ್ಟರ್ ಬಳಸಿ.')), action: P.btn(L('Clear filters', 'ಫಿಲ್ಟರ್ ತೆಗೆಯಿರಿ'), { href: ctx.href('customer/home'), kind: 'secondary', icon: 'x' }) });
-      return out(`${head}${pre}${again}${filterBar(ctx, f, { favs: signedIn })}${listHtml}`, ong);
+      return out(`${head}${pre}${filterBar(ctx, f, { favs: signedIn })}${listHtml}`, ong);
     },
     mount(root, ctx) {
       wireSearchForms(root, ctx);
@@ -1197,7 +1174,7 @@
       return out(p.body, p.footer, c.count, c.k.key);
     },
     mount(root, ctx) {
-      // "Order again" (from home or an order): a new cart with that order's dishes at today's prices.
+      // "Order again" (from an order): a new cart with that order's dishes at today's prices.
       const ro = ctx.q.reorder && P.order(ctx.q.reorder);
       if (ro) {
         const c = fromOrder(ro.no);

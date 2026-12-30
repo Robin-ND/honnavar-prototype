@@ -1062,8 +1062,18 @@
       const amt = c.id === 'CMP-002' ? o.total : naan.price;
       if (s === 'recorded') {
         const set0 = 1530;
-        return page(ctx, { ...base, body: `<div class="card pad">${P.ui.success({ title: L(`Refund of ${P.money(amt)} recorded`, `${P.money(amt)} ಮರುಪಾವತಿ ದಾಖಲಿಸಲಾಗಿದೆ`), body: L(`UPI reference 602194837725 for ${c.id}. ${cu.name} was told by SMS. The complaint is closed with your note.`, `${c.id} ಗೆ UPI ಉಲ್ಲೇಖ 602194837725. ${cu.name} ಅವರಿಗೆ SMS ಹೋಗಿದೆ. ನಿಮ್ಮ ಟಿಪ್ಪಣಿಯೊಂದಿಗೆ ದೂರು ಮುಚ್ಚಲಾಗಿದೆ.`), tc: ['TC-219', 'TC-648'], action: P.btn(L('Back to complaints', 'ದೂರುಗಳಿಗೆ ಹಿಂತಿರುಗಿ'), { href: back, icon: 'arrow-left' }) })}</div>
-          <div class="card flat pad"${P.tcAttr('TC-219')}><div class="eyebrow">${L('Settlement reduced (cash order)', 'ಸೆಟಲ್‌ಮೆಂಟ್ ಕಡಿಮೆಯಾಗಿದೆ (ನಗದು ಆರ್ಡರ್)')}</div><div class="row between wrap mt-2" style="--g:8px"><span>${esc(kName(o.kitchen))} · 7–13 Dec</span><b class="num">${P.money(set0)} → ${P.money(set0 - amt)}</b></div></div>` });
+        // What the operator entered (from the form); the demo values when the state is opened directly.
+        const rAmt = ctx.q.amt != null && ctx.q.amt !== '' ? Math.round(+ctx.q.amt) || 0 : amt, rM = ctx.q.m || 'upi', rRef = ctx.q.ref || '602194837725';
+        const how = rM === 'none' || rAmt <= 0 ? L(`No refund for ${c.id}.`, `${c.id} ಗೆ ಮರುಪಾವತಿ ಇಲ್ಲ.`)
+          : rM === 'cash' ? L(`Paid back in cash for ${c.id}.`, `${c.id} ಗೆ ನಗದಾಗಿ ಹಿಂದಿರುಗಿಸಲಾಗಿದೆ.`)
+          : L(`UPI reference ${rRef} for ${c.id}.`, `${c.id} ಗೆ UPI ಉಲ್ಲೇಖ ${rRef}.`);
+        const title = rM === 'none' || rAmt <= 0 ? L('Decision recorded', 'ನಿರ್ಧಾರ ದಾಖಲಿಸಲಾಗಿದೆ') : L(`Refund of ${P.money(rAmt)} recorded`, `${P.money(rAmt)} ಮರುಪಾವತಿ ದಾಖಲಿಸಲಾಗಿದೆ`);
+        // Only refunds on cash orders come out of the restaurant's weekly settlement; UPI went to the restaurant directly.
+        const settle = o.payment === 'cod' && rAmt > 0
+          ? `<div class="card flat pad"${P.tcAttr('TC-219')}><div class="eyebrow">${L('Settlement reduced (cash order)', 'ಸೆಟಲ್‌ಮೆಂಟ್ ಕಡಿಮೆಯಾಗಿದೆ (ನಗದು ಆರ್ಡರ್)')}</div><div class="row between wrap mt-2" style="--g:8px"><span>${esc(kName(o.kitchen))} · 7–13 Dec</span><b class="num">${P.money(set0)} → ${P.money(set0 - rAmt)}</b></div></div>`
+          : `<div class="card flat pad"><div class="eyebrow">${L('Settlement unchanged', 'ಸೆಟಲ್‌ಮೆಂಟ್ ಬದಲಾಗಿಲ್ಲ')}</div><p class="small muted mt-2">${o.payment === 'cod' ? L('No refund, so the restaurant’s weekly settlement stays the same.', 'ಮರುಪಾವತಿ ಇಲ್ಲ, ಆದ್ದರಿಂದ ರೆಸ್ಟೋರೆಂಟ್‌ನ ವಾರದ ಸೆಟಲ್‌ಮೆಂಟ್ ಬದಲಾಗುವುದಿಲ್ಲ.') : L('Paid by UPI: the refund does not change the restaurant’s weekly settlement. Only refunds on cash orders do.', 'UPI ಮೂಲಕ ಪಾವತಿ: ಈ ಮರುಪಾವತಿ ರೆಸ್ಟೋರೆಂಟ್‌ನ ವಾರದ ಸೆಟಲ್‌ಮೆಂಟ್ ಬದಲಿಸುವುದಿಲ್ಲ. ನಗದು ಆರ್ಡರ್‌ಗಳ ಮರುಪಾವತಿ ಮಾತ್ರ ಬದಲಿಸುತ್ತದೆ.')}</p></div>`;
+        return page(ctx, { ...base, body: `<div class="card pad">${P.ui.success({ title, body: `${how} ${L(`${cu.name} was told by SMS. The complaint is closed with your note.`, `${cu.name} ಅವರಿಗೆ SMS ಹೋಗಿದೆ. ನಿಮ್ಮ ಟಿಪ್ಪಣಿಯೊಂದಿಗೆ ದೂರು ಮುಚ್ಚಲಾಗಿದೆ.`)}`, tc: ['TC-219', 'TC-648'], action: P.btn(L('Back to complaints', 'ದೂರುಗಳಿಗೆ ಹಿಂತಿರುಗಿ'), { href: back, icon: 'arrow-left' }) })}</div>
+          ${settle}` });
       }
       const inv = s === 'invalid';
       const v = inv ? { amt: '12.5', method: 'upi', ref: '60219483771', note: '', st: 'closed' } : c.id === 'CMP-002' ? { amt: String(o.total), method: 'upi', ref: '602194837726', note: L('Refused at the door: full refund to the UPI account that paid', 'ಬಾಗಿಲಲ್ಲಿ ನಿರಾಕರಣೆ: ಪಾವತಿಸಿದ UPI ಖಾತೆಗೆ ಪೂರ್ಣ ಮರುಪಾವತಿ'), st: 'closed' } : { amt: String(amt), method: 'upi', ref: '602194837725', note: L(`Refunded the missing ${naan.name}`, `ಕಾಣೆಯಾದ ${naan.name} ಹಣ ಮರುಪಾವತಿ`), st: 'closed' };
@@ -1116,7 +1126,7 @@
         g('note').setCustomValidity(g('st').value === 'closed' && !g('note').value.trim() ? L('Enter a resolution note to close the complaint', 'ದೂರು ಮುಚ್ಚಲು ಪರಿಹಾರ ಟಿಪ್ಪಣಿ ನಮೂದಿಸಿ') : '');
       };
       f.addEventListener('input', sync, true); f.addEventListener('change', sync, true); sync();
-      P.validate(f, () => P.setQ({ state: 'recorded' }));
+      P.validate(f, () => P.setQ({ state: 'recorded', amt: g('amt').value, m: g('method').value, ref: g('ref').value.replace(/\D/g, '') }));
     },
   });
 
