@@ -175,7 +175,7 @@
     P.screen({
       id: app + '/login', app, order, flow: 'F-C01', features: ['F-C01', 'F-X07'], title: ['Sign in: mobile number', 'ಸೈನ್ ಇನ್: ಮೊಬೈಲ್ ಸಂಖ್ಯೆ'], roles: ['Not signed in'], next: [app + '/otp'],
       states: [
-        { id: 'normal', label: 'Normal', kind: 'normal', tcs: isC ? ['TC-001'] : [] },
+        { id: 'normal', label: 'Normal', kind: 'normal', tcs: isC ? ['TC-001', 'TC-704'] : ['TC-704'] },
         { id: 'filled', label: 'Number typed', kind: 'data', tcs: isC ? ['TC-299'] : [] },
         { id: 'invalid', label: 'Invalid numbers', kind: 'validation', tcs: isC ? ['TC-002', 'TC-003', 'TC-004', 'TC-301', 'TC-302', 'TC-303', 'TC-305', 'TC-306'] : [] },
         ...(isC ? [{ id: 'formats', label: 'Number formats accepted', kind: 'edge', tcs: ['TC-011', 'TC-319', 'TC-320', 'TC-321', 'TC-329', 'TC-336', 'TC-342'] }] : []),
@@ -189,7 +189,7 @@
       render(ctx) {
         const s = ctx.state;
         const field = (value, error) => P.field({ name: 'phone', label: L('Mobile number', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ'), type: 'tel', inputmode: 'tel', autocomplete: 'tel', required: true, prefix: '+91', icon: 'smartphone', value, error, hint: L('We send a 6-digit code by SMS. No password.', 'SMS ಮೂಲಕ 6 ಅಂಕಿಯ ಕೋಡ್ ಕಳುಹಿಸುತ್ತೇವೆ. ಪಾಸ್‌ವರ್ಡ್ ಇಲ್ಲ.') });
-        const consent = isC ? `<p class="cap muted">${L('By continuing you agree to the terms and the privacy notice. We use your number only for orders and sign-in.', 'ಮುಂದುವರಿಸುವ ಮೂಲಕ ನಿಯಮಗಳು ಮತ್ತು ಗೌಪ್ಯತಾ ಸೂಚನೆಗೆ ಒಪ್ಪುತ್ತೀರಿ. ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಆರ್ಡರ್ ಮತ್ತು ಸೈನ್ ಇನ್‌ಗೆ ಮಾತ್ರ ಬಳಸುತ್ತೇವೆ.')}</p>` : '';
+        const consent = `<p class="cap muted"${P.tcAttr(s === 'normal' ? 'TC-704' : null)}>${L('By continuing you accept the', 'ಮುಂದುವರಿಸುವ ಮೂಲಕ ನೀವು')} <a href="${ctx.href(app + '/privacy')}" style="color:var(--tile-700);font-weight:700">${L('privacy notice (version 1.0)', 'ಗೌಪ್ಯತಾ ಸೂಚನೆ (ಆವೃತ್ತಿ 1.0)')}</a>${L('. Your acceptance is recorded with the time. We use your number only for orders and sign-in.', ' ಒಪ್ಪುತ್ತೀರಿ. ನಿಮ್ಮ ಒಪ್ಪಿಗೆಯನ್ನು ಸಮಯದೊಂದಿಗೆ ದಾಖಲಿಸಲಾಗುತ್ತದೆ. ನಿಮ್ಮ ಸಂಖ್ಯೆಯನ್ನು ಆರ್ಡರ್ ಮತ್ತು ಸೈನ್ ಇನ್‌ಗೆ ಮಾತ್ರ ಬಳಸುತ್ತೇವೆ.')}</p>`;
         const send = P.btn(L('Send code', 'ಕೋಡ್ ಕಳುಹಿಸಿ'), { type: 'submit', block: true, lg: true, icon: 'message-square' });
         const form = (inner) => `<form data-validate="manual" data-phone-form class="stack" style="--g:14px">${P.errSummary()}${inner}${send}${isC ? `<a class="btn btn-ghost btn-block" href="${ctx.href('customer/home')}">${esc(L('Not now: keep browsing', 'ಈಗ ಬೇಡ: ನೋಡುತ್ತಾ ಇರಿ'))}</a>` : ''}${consent}</form>`;
         if (s === 'sending') return card(ctx, `<div class="stack" style="--g:14px">${field(A.phone)}${P.btn(L('Sending code…', 'ಕೋಡ್ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…'), { block: true, lg: true, icon: 'loader-circle', disabled: true })}</div>`);

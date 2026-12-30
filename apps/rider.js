@@ -505,7 +505,8 @@
     ],
     render(ctx) {
       const s = ctx.state;
-      const no = CND_FIXED[s] || Number(ctx.q.no) || (s === 'done' ? 1014 : 1009);
+      const live = !!ctx.q.rr; // submitted from the form: use the rider's own order, reason and note
+      const no = (live ? 0 : CND_FIXED[s]) || Number(ctx.q.no) || (s === 'done' ? 1014 : 1009);
       const o = order(no), c = cust(o), a = addr(o);
       const who = o.rider || me();
       const back = ctx.href('rider/job', { no: o.no, state: 'picked' });
@@ -514,7 +515,7 @@
         <div class="rd-leg"><span class="ic sea">${ic('house')}</span><div><b>${esc(c.name)}</b><div class="small">${esc(a.landmark)}</div></div></div><div class="rd-r2">${payLine(o)}</div>
         ${s === 'normal' || s === 'invalid' ? `<div class="rd-act">${callBtn(L('Call customer', 'ಗ್ರಾಹಕರಿಗೆ ಕರೆ'), c.phone)}${callOps()}</div>` : ''}</section>`;
       const reasonField = (val, err, tc) => `<div class="field${err ? ' invalid' : ''}"${P.tcAttr(tc)}><span class="flabel">${L('Reason', 'ಕಾರಣ')} <span class="req" aria-hidden="true">*</span></span><div class="rd-reasons" role="radiogroup">${REASONS.map(([v, i, en, kn]) => `<label class="radio-card rd-reason"><input type="radio" name="reason" value="${v}" required ${val === v ? 'checked' : ''} data-msgs="${esc(JSON.stringify({ required: ['Choose a reason', 'ಕಾರಣ ಆಯ್ಕೆಮಾಡಿ'] }))}"><span class="radio"></span>${ic(i)}<span>${esc(L(en, kn))}</span></label>`).join('')}</div><span class="err-msg" role="alert">${ic('circle-alert')}<span>${esc(err || '')}</span></span></div>`;
-      const form = (o2 = {}) => `<form data-validate data-success="done" class="stack card pad ${o2.tried ? 'tried' : ''}" style="--g:14px">${o2.tried ? P.errSummary().replace('err-summary"', 'err-summary show"') : P.errSummary()}${reasonField(o2.reason, o2.err, o2.tc)}
+      const form = (o2 = {}) => `<form data-validate="manual" data-cnd class="stack card pad ${o2.tried ? 'tried' : ''}" style="--g:14px">${o2.tried ? P.errSummary().replace('err-summary"', 'err-summary show"') : P.errSummary()}${reasonField(o2.reason, o2.err, o2.tc)}
         ${P.field({ name: 'note', type: 'textarea', rows: 2, label: L('Note for the operator', 'ಆಪರೇಟರ್‌ಗೆ ಸೂಚನೆ'), maxlength: 200, placeholder: L('e.g. Called 3 times, waited 15 min', 'ಉದಾ: 3 ಬಾರಿ ಕರೆ ಮಾಡಿದೆ, 15 ನಿಮಿಷ ಕಾದೆ'), value: o2.note || '', msgs: { maxlength: ['At most 200 characters', 'ಗರಿಷ್ಠ 200 ಅಕ್ಷರಗಳು'] } })}
         <div class="field"><span class="flabel">${L('Photo at the door', 'ಬಾಗಿಲಲ್ಲಿ ಫೋಟೋ')} <span class="opt">${L('(optional)', '(ಐಚ್ಛಿಕ)')}</span></span><button type="button" class="rd-photo" data-take-photo>${ic('camera')}<span data-photo-lbl>${L('Tap to take a photo', 'ಫೋಟೋ ತೆಗೆಯಲು ಒತ್ತಿ')}</span></button></div>
         ${P.banner('info', isCod(o) ? L('Cash order: do not collect any money. Keep the food until the operator tells you what to do.', 'ನಗದು ಆರ್ಡರ್: ಯಾವ ಹಣವನ್ನೂ ಪಡೆಯಬೇಡಿ. ಆಪರೇಟರ್ ಹೇಳುವವರೆಗೆ ಆಹಾರ ಇಟ್ಟುಕೊಳ್ಳಿ.') : L(`Paid ${P.money(o.total)} by UPI: the operator is told about the payment.`, `UPI ಮೂಲಕ ${P.money(o.total)} ಪಾವತಿಯಾಗಿದೆ: ಪಾವತಿಯ ಬಗ್ಗೆ ಆಪರೇಟರ್‌ಗೆ ತಿಳಿಸಲಾಗುತ್ತದೆ.`), { icon: isCod(o) ? 'banknote' : 'smartphone' })}
@@ -528,14 +529,22 @@
       if (s === 'error') return pg(two(summary, P.banner('err', `<b>${L('Not sent: no network', 'ಕಳುಹಿಸಲಾಗಿಲ್ಲ: ನೆಟ್‌ವರ್ಕ್ ಇಲ್ಲ')}</b><br>${L('Your reason is kept. Try again, or call the operator now.', 'ನಿಮ್ಮ ಕಾರಣ ಉಳಿದಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಈಗ ಆಪರೇಟರ್‌ಗೆ ಕರೆ ಮಾಡಿ.')}`) + form({ reason: 'unreachable' })));
       if (s === 'invalid') return pg(two(summary, form({ tried: true, err: L('Refused: choose a reason', 'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ: ಕಾರಣ ಆಯ್ಕೆಮಾಡಿ'), tc: ['TC-165', 'TC-581'] })));
       if (s === 'already-delivered') return pg(two(summary, `${P.banner('err', `<b>${L('Refused: order already delivered', 'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ: ಆರ್ಡರ್ ಈಗಾಗಲೇ ತಲುಪಿಸಲಾಗಿದೆ')}</b><br>${L(`#1002 was delivered at ${hm(at(o, 42))}. “Customer unreachable” cannot be sent after delivery.`, `#1002 ಅನ್ನು ${hm(at(o, 42))} ಕ್ಕೆ ತಲುಪಿಸಲಾಗಿದೆ. ತಲುಪಿಸಿದ ನಂತರ “ಗ್ರಾಹಕರು ಸಿಗುತ್ತಿಲ್ಲ” ಕಳುಹಿಸಲಾಗದು.`)}`, { tc: 'TC-584', icon: 'check-check' })}${P.btn(L('Back to jobs', 'ಕೆಲಸಗಳಿಗೆ ಹಿಂತಿರುಗಿ'), { href: ctx.href('rider/jobs'), kind: 'secondary', lg: true, block: true })}`), { who: 'RDR-002' });
-      if (s === 'done') return pg(result('TC-590', L('Customer unreachable', 'ಗ್ರಾಹಕರು ಸಿಗುತ್ತಿಲ್ಲ'), no === 1014 ? L('Called 3 times, waited 15 min', '3 ಬಾರಿ ಕರೆ ಮಾಡಿದೆ, 15 ನಿಮಿಷ ಕಾದೆ') : '', `${sumRow(L('Photo', 'ಫೋಟೋ'), no === 1014 ? okTxt(L('Attached', 'ಲಗತ್ತಿಸಲಾಗಿದೆ')) : L('None', 'ಇಲ್ಲ'))}${sumRow(L('Cash collected', 'ಪಡೆದ ನಗದು'), P.money(0))}${sumRow(L('Next step', 'ಮುಂದಿನ ಹೆಜ್ಜೆ'), L('Operator decides', 'ಆಪರೇಟರ್ ನಿರ್ಧರಿಸುತ್ತಾರೆ'))}`));
-      if (s === 'refused-cash') return pg(result('TC-591', L('Customer refused the order at the door', 'ಬಾಗಿಲಲ್ಲಿ ಗ್ರಾಹಕರು ಆರ್ಡರ್ ನಿರಾಕರಿಸಿದರು'), L('Cash order; no money collected', 'ನಗದು ಆರ್ಡರ್; ಹಣ ಪಡೆದಿಲ್ಲ'), `${sumRow(L('Cash collected', 'ಪಡೆದ ನಗದು'), `<b>${P.money(0)}</b>`)}${sumRow(L('The food', 'ಆಹಾರ'), L('Operator decides what happens to it', 'ಏನು ಮಾಡಬೇಕೆಂದು ಆಪರೇಟರ್ ನಿರ್ಧರಿಸುತ್ತಾರೆ'))}`));
-      if (s === 'refused-upi') return pg(result('TC-686', L('Customer refused the order at the door', 'ಬಾಗಿಲಲ್ಲಿ ಗ್ರಾಹಕರು ಆರ್ಡರ್ ನಿರಾಕರಿಸಿದರು'), L('UPI order, already paid', 'UPI ಆರ್ಡರ್, ಈಗಾಗಲೇ ಪಾವತಿಸಲಾಗಿದೆ'), `${sumRow(L('Cash collected', 'ಪಡೆದ ನಗದು'), `<b>${P.money(0)}</b>`)}${sumRow(L('Paid by UPI', 'UPI ಪಾವತಿ'), `${P.money(1510)} · <span class="tag warn">${ic('flag')}${L('Flagged for operator', 'ಆಪರೇಟರ್‌ಗೆ ಗುರುತಿಸಲಾಗಿದೆ')}</span>`)}${sumRow(L('Refund', 'ಮರುಪಾವತಿ'), L('Decision to confirm (open question 42)', 'ನಿರ್ಧಾರ ದೃಢೀಕರಿಸಬೇಕು (ಮುಕ್ತ ಪ್ರಶ್ನೆ 42)'))}`));
+      const rsn = REASONS.find((x) => x[0] === (ctx.q.rr || 'unreachable')) || REASONS[0], rTxt = L(rsn[2], rsn[3]);
+      const liveNote = (ctx.q.rn || '').trim(), photoOk = live ? ctx.q.ph === '1' : no === 1014;
+      if (s === 'done') return pg(result('TC-590', rTxt, live ? liveNote : no === 1014 ? L('Called 3 times, waited 15 min', '3 ಬಾರಿ ಕರೆ ಮಾಡಿದೆ, 15 ನಿಮಿಷ ಕಾದೆ') : '', `${sumRow(L('Photo', 'ಫೋಟೋ'), photoOk ? okTxt(L('Attached', 'ಲಗತ್ತಿಸಲಾಗಿದೆ')) : L('None', 'ಇಲ್ಲ'))}${sumRow(L('Cash collected', 'ಪಡೆದ ನಗದು'), P.money(0))}${sumRow(L('Next step', 'ಮುಂದಿನ ಹೆಜ್ಜೆ'), L('Operator decides', 'ಆಪರೇಟರ್ ನಿರ್ಧರಿಸುತ್ತಾರೆ'))}`));
+      if (s === 'refused-cash') return pg(result('TC-591', L('Customer refused the order at the door', 'ಬಾಗಿಲಲ್ಲಿ ಗ್ರಾಹಕರು ಆರ್ಡರ್ ನಿರಾಕರಿಸಿದರು'), liveNote || L('Cash order; no money collected', 'ನಗದು ಆರ್ಡರ್; ಹಣ ಪಡೆದಿಲ್ಲ'), `${sumRow(L('Cash collected', 'ಪಡೆದ ನಗದು'), `<b>${P.money(0)}</b>`)}${sumRow(L('The food', 'ಆಹಾರ'), L('Operator decides what happens to it', 'ಏನು ಮಾಡಬೇಕೆಂದು ಆಪರೇಟರ್ ನಿರ್ಧರಿಸುತ್ತಾರೆ'))}`));
+      if (s === 'refused-upi') return pg(result('TC-686', L('Customer refused the order at the door', 'ಬಾಗಿಲಲ್ಲಿ ಗ್ರಾಹಕರು ಆರ್ಡರ್ ನಿರಾಕರಿಸಿದರು'), liveNote || L('UPI order, already paid', 'UPI ಆರ್ಡರ್, ಈಗಾಗಲೇ ಪಾವತಿಸಲಾಗಿದೆ'), `${sumRow(L('Cash collected', 'ಪಡೆದ ನಗದು'), `<b>${P.money(0)}</b>`)}${sumRow(L('Paid by UPI', 'UPI ಪಾವತಿ'), `${P.money(o.total)} · <span class="tag warn">${ic('flag')}${L('Flagged for operator', 'ಆಪರೇಟರ್‌ಗೆ ಗುರುತಿಸಲಾಗಿದೆ')}</span>`)}${sumRow(L('Refund', 'ಮರುಪಾವತಿ'), L('Decision to confirm (open question 42)', 'ನಿರ್ಧಾರ ದೃಢೀಕರಿಸಬೇಕು (ಮುಕ್ತ ಪ್ರಶ್ನೆ 42)'))}`));
       return pg(two(summary, form()));
     },
-    mount(root) {
+    mount(root, ctx) {
       const ph = root.querySelector('[data-take-photo]');
       if (ph) ph.addEventListener('click', () => { ph.classList.add('has'); ph.querySelector('[data-photo-lbl]').textContent = L('Photo taken · tap to retake', 'ಫೋಟೋ ತೆಗೆಯಲಾಗಿದೆ · ಮತ್ತೆ ತೆಗೆಯಲು ಒತ್ತಿ'); });
+      const f = root.querySelector('form[data-cnd]');
+      if (f) P.validate(f, (d) => {
+        const o = order(Number(ctx.q.no) || 1009);
+        const state = d.reason === 'refused' ? (isCod(o) ? 'refused-cash' : 'refused-upi') : 'done';
+        P.setQ({ state, no: o.no, rr: d.reason, rn: (d.note || '').trim(), ph: ph && ph.classList.contains('has') ? '1' : '' });
+      });
     },
   });
 

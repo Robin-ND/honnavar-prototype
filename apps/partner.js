@@ -305,7 +305,7 @@
     if (st === 'placed') body = `<div data-cd><div class="pt-tleft">${ic('timer')}<span>${P.t('partnerOrders.timeLeft', { time: `<b data-left="${o.left}">${mmss(o.left)}</b>` })}</span></div><div class="countdown" style="--left:${Math.round(o.left / WINDOW * 100)}%" aria-hidden="true"><span></span></div></div>`;
     const r2 = `<a class="pt-r2" href="${href}"><span>${ic('package')}${esc(itemsWord(nItems(o)))}</span><span class="pt-tot">${P.money(o.itemTotal)}</span><span class="pt-pay">${ic(payIc(o.payment))}${esc(pay(o.payment))}</span></a>`;
     const act = {
-      placed: `<div class="pt-act">${P.btn(P.t('partnerOrders.reject'), { kind: 'secondary', cls: 'btn-reject', href: to('reject') })}${P.btn(P.t('partnerOrders.accept'), { icon: 'check', href: to('accept') })}</div>`,
+      placed: `<div class="pt-act">${P.btn(P.t('partnerOrders.reject'), { kind: 'secondary', cls: 'btn-reject', href: ctx.href('partner/order', { no: o.no, state: 'reject', live: 1 }) })}${P.btn(P.t('partnerOrders.accept'), { icon: 'check', href: to('accept') })}</div>`,
       accepted: `<div class="pt-act">${P.btn(P.t('partnerOrders.startPreparing'), { kind: 'tonal', icon: 'chef-hat', href: to('preparing') })}</div>`,
       preparing: `<div class="pt-act">${P.btn(P.t('partnerOrders.markReady'), { kind: 'tonal', icon: 'package-check', href: to('ready') })}</div>`,
       ready: `<div class="pt-wait">${ic('bike')}<span>${esc(P.t('partnerOrders.waitingPickup'))}${o.rider ? ': ' + esc(P.rider(o.rider).name) : ''}</span></div>`,
@@ -458,7 +458,7 @@
 
       const ST = { accept: 'placed', reject: 'placed', 'no-reason': 'placed', 'no-note': 'placed', accepted: 'accepted', 'ready-early': 'accepted', preparing: 'preparing', ready: 'ready', rejected: 'rejected' }[s] || o.status;
       const to = (state) => `data-to-state="${state}"`;
-      const btnReject = P.btn(P.t('partnerOrders.reject'), { kind: 'secondary', cls: 'btn-reject', icon: 'circle-x', attrs: to('reject') });
+      const btnReject = P.btn(P.t('partnerOrders.reject'), { kind: 'secondary', cls: 'btn-reject', icon: 'circle-x', href: ctx.href('partner/order', { no: o.no, state: 'reject', live: 1 }) });
       const btnAccept = P.btn(P.t('partnerOrders.accept'), { icon: 'check', attrs: to('accept') });
       const btnPrep = P.btn(P.t('partnerOrders.startPreparing'), { icon: 'chef-hat', attrs: to('preparing') });
       const btnReady = P.btn(P.t('partnerOrders.markReady'), { icon: 'package-check', attrs: to('ready') });
@@ -468,7 +468,7 @@
 
       if (s === 'accept') {
         const chips = [15, 20, 25, 30, 45].map((m) => `<label class="pt-chip"><input type="radio" name="prep" value="${m}"${m === K.prepMinutes ? ' checked' : ''}><span class="face">${m} ${esc(L('min', 'ನಿಮಿಷ'))}</span></label>`).join('');
-        overlay = P.ui.sheet(`<form data-validate data-success="accepted" class="stack" style="--g:14px">${P.errSummary()}
+        overlay = P.ui.sheet(`<form data-validate="manual" data-accept class="stack" style="--g:14px">${P.errSummary()}
           <div class="pt-sheet-sum"><b>#${o.no}</b><span>${esc(itemsWord(nItems(o)))} · ${P.money(o.itemTotal)}</span><span class="tl" data-cd>${ic('timer')}<span data-left="${o.left || 540}">${mmss(o.left || 540)}</span></span></div>
           <h2 class="modal-h">${esc(L('Ready in how many minutes?', 'ಎಷ್ಟು ನಿಮಿಷದಲ್ಲಿ ರೆಡಿ ಆಗುತ್ತದೆ?'))}</h2>
           <div class="pt-chips" role="radiogroup"${P.tcAttr('TC-106')}>${chips}</div>
@@ -478,21 +478,22 @@
       }
       if (['reject', 'no-reason', 'no-note'].includes(s)) {
         const R = [['kitchen_busy', 'flame'], ['item_unavailable', 'circle-slash'], ['kitchen_closing', 'door-closed'], ['other', 'ellipsis']];
-        const sel = s === 'no-note' ? 'other' : s === 'reject' ? 'item_unavailable' : '';
+        const liveRj = !!ctx.q.live; // opened with the Reject button: nothing chosen yet
+        const sel = s === 'no-note' ? 'other' : s === 'reject' && !liveRj ? 'item_unavailable' : '';
         const tried = s !== 'reject';
         overlay = P.ui.sheet(`<form data-validate="manual" data-reject class="stack ${tried ? 'tried' : ''}" style="--g:14px">${tried ? showSummary() : P.errSummary()}
           <div class="pt-sheet-sum"><b>#${o.no}</b><span>${esc(itemsWord(nItems(o)))} · ${P.money(o.itemTotal)}</span><span class="tl" data-cd>${ic('timer')}<span data-left="${(o.left || 560) - 32}">${mmss((o.left || 560) - 32)}</span></span></div>
           <div class="field ${s === 'no-reason' ? 'invalid' : ''}"${P.tcAttr(s === 'no-reason' ? 'TC-108' : null)}><span class="flabel" id="rj-l">${esc(P.t('partnerOrders.rejectReason'))} <span class="req">*</span></span>
           <div class="pt-reasons" role="radiogroup" aria-labelledby="rj-l">${R.map(([r, i]) => `<label class="pt-reason"><input type="radio" name="reason" value="${r}" required${r === sel ? ' checked' : ''} data-msgs="${esc(JSON.stringify({ required: ['Choose a reason to reject', 'ಬೇಡ ಎನ್ನಲು ಕಾರಣ ಆರಿಸಿ'] }))}">${ic(i)}<span>${esc(reasonLabel(r))}</span></label>`).join('')}</div>
           <span class="err-msg" role="alert">${ic('circle-alert')}<span>${s === 'no-reason' ? esc(L('Choose a reason to reject', 'ಬೇಡ ಎನ್ನಲು ಕಾರಣ ಆರಿಸಿ')) : ''}</span></span></div>
-          ${P.field({ name: 'note', type: 'textarea', rows: 2, label: P.t('partnerOrders.rejectNote'), value: s === 'reject' ? L('Bangda is over for today, sorry.', 'ಇವತ್ತಿಗೆ ಬಂಗುಡೆ ಮುಗಿದಿದೆ, ಕ್ಷಮಿಸಿ.') : '', maxlength: 200, hint: L('Needed when you choose Other. Up to 200 characters.', '“ಬೇರೆ” ಆರಿಸಿದರೆ ಕಡ್ಡಾಯ. 200 ಅಕ್ಷರಗಳವರೆಗೆ.'), error: s === 'no-note' ? P.t('errors.noteRequired') : '', tc: s === 'no-note' ? 'TC-109' : null })}
+          ${P.field({ name: 'note', type: 'textarea', rows: 2, label: P.t('partnerOrders.rejectNote'), value: s === 'reject' && !liveRj ? L('Bangda is over for today, sorry.', 'ಇವತ್ತಿಗೆ ಬಂಗುಡೆ ಮುಗಿದಿದೆ, ಕ್ಷಮಿಸಿ.') : '', maxlength: 200, hint: L('Needed when you choose Other. Up to 200 characters.', '“ಬೇರೆ” ಆರಿಸಿದರೆ ಕಡ್ಡಾಯ. 200 ಅಕ್ಷರಗಳವರೆಗೆ.'), error: s === 'no-note' ? P.t('errors.noteRequired') : '', tc: s === 'no-note' ? 'TC-109' : null })}
           <div class="pt-sheet-act">${P.btn(P.t('common.back'), { kind: 'secondary', icon: 'arrow-left', attrs: to('normal') })}${P.btn(P.t('partnerOrders.confirmReject'), { kind: 'danger', type: 'submit', icon: 'circle-x' })}</div></form>`);
       }
-      if (s === 'accepted') top = P.banner('ok', `<b>${esc(L(`Order #${o.no} accepted · ready in 25 min`, `ಆರ್ಡರ್ #${o.no} ಒಪ್ಪಿಕೊಂಡಿದೆ · 25 ನಿಮಿಷದಲ್ಲಿ ರೆಡಿ`))}</b><br>${esc(L('The alert stopped. The customer was told by SMS and in the app.', 'ಅಲರ್ಟ್ ನಿಂತಿದೆ. ಗ್ರಾಹಕರಿಗೆ SMS ಮತ್ತು ಆ್ಯಪ್‌ನಲ್ಲಿ ತಿಳಿಸಲಾಗಿದೆ.'))}`, { tc: 'TC-106' }) + seenBy('accepted', 'TC-115');
+      if (s === 'accepted') top = P.banner('ok', `<b>${esc(L(`Order #${o.no} accepted · ready in ${+ctx.q.prep || 25} min`, `ಆರ್ಡರ್ #${o.no} ಒಪ್ಪಿಕೊಂಡಿದೆ · ${+ctx.q.prep || 25} ನಿಮಿಷದಲ್ಲಿ ರೆಡಿ`))}</b><br>${esc(L('The alert stopped. The customer was told by SMS and in the app.', 'ಅಲರ್ಟ್ ನಿಂತಿದೆ. ಗ್ರಾಹಕರಿಗೆ SMS ಮತ್ತು ಆ್ಯಪ್‌ನಲ್ಲಿ ತಿಳಿಸಲಾಗಿದೆ.'))}`, { tc: 'TC-106' }) + seenBy('accepted', 'TC-115');
       if (s === 'ready-early') top = P.banner('err', `<b>${esc(L('Not yet: start preparing first', 'ಇನ್ನೂ ಆಗದು: ಮೊದಲು ತಯಾರಿಸಲು ಶುರು ಮಾಡಿ'))}</b><br>${esc(L('An order can be marked Ready only from Preparing. Nothing was changed.', 'ತಯಾರಾಗುತ್ತಿರುವ ಆರ್ಡರ್ ಮಾತ್ರ ರೆಡಿ ಎಂದು ಗುರುತಿಸಬಹುದು. ಏನೂ ಬದಲಾಗಿಲ್ಲ.'))}`, { tc: 'TC-116', icon: 'ban' });
       if (s === 'preparing') top = P.banner('ok', esc(L(`Order #${o.no} is Preparing.`, `ಆರ್ಡರ್ #${o.no} ತಯಾರಾಗುತ್ತಿದೆ.`))) + seenBy('preparing', 'TC-115') + `<div class="card flat pad stack" style="--g:10px"><div${P.tcAttr('TC-121')}><b>${esc(L('A dish ran out after accepting?', 'ಒಪ್ಪಿದ ನಂತರ ಐಟಂ ಮುಗಿದುಹೋಯಿತೇ?'))}</b><p class="small muted mt-1">${esc(L('Call the Honnavar Food team. The operator cancels the order or edits it with a reason, and tells the customer.', 'Honnavar Food ತಂಡಕ್ಕೆ ಕರೆ ಮಾಡಿ. ಆಪರೇಟರ್ ಕಾರಣದೊಂದಿಗೆ ಆರ್ಡರ್ ರದ್ದು ಮಾಡುತ್ತಾರೆ ಅಥವಾ ಬದಲಿಸುತ್ತಾರೆ, ಗ್ರಾಹಕರಿಗೆ ತಿಳಿಸುತ್ತಾರೆ.'))}</p></div><p class="small muted"${P.tcAttr('TC-118')}>${ic('ban', 'i-14')} ${esc(L('There is no Cancel here: restaurants can only reject new orders. Cancelling a preparing order is refused; only the operator can cancel.', 'ಇಲ್ಲಿ ರದ್ದು ಬಟನ್ ಇಲ್ಲ: ರೆಸ್ಟೋರೆಂಟ್ ಹೊಸ ಆರ್ಡರ್‌ಗೆ ಮಾತ್ರ ಬೇಡ ಎನ್ನಬಹುದು. ತಯಾರಾಗುತ್ತಿರುವ ಆರ್ಡರ್ ರದ್ದು ಮಾಡಲು ಆಗದು; ಆಪರೇಟರ್ ಮಾತ್ರ ರದ್ದು ಮಾಡಬಹುದು.'))}</p><div>${callOps()}</div></div>`;
       if (s === 'ready') top = P.banner('ok', esc(L(`Order #${o.no} is Ready for pickup. The rider is told.`, `ಆರ್ಡರ್ #${o.no} ಪಿಕಪ್‌ಗೆ ರೆಡಿ. ರೈಡರ್‌ಗೆ ತಿಳಿಸಲಾಗಿದೆ.`))) + seenBy('ready', 'TC-115') + `<div class="card flat pad"${P.tcAttr(['TC-120', 'TC-519'])}><b>${ic('check-check', 'i-16')} ${esc(L('Tapped Ready twice? Only one step is recorded.', 'ರೆಡಿ ಎರಡು ಬಾರಿ ಒತ್ತಿದಿರಾ? ಒಂದೇ ಹಂತ ದಾಖಲಾಗುತ್ತದೆ.'))}</b><p class="small muted mt-1">${esc(L('A double tap or a network retry sends the same step again; the second one is ignored. Example: order #1001, the second “Ready” at 20:57 was ignored, one event in the history (HST-182).', 'ಎರಡು ಬಾರಿ ಒತ್ತಿದರೆ ಅಥವಾ ನೆಟ್‌ವರ್ಕ್ ಮರುಪ್ರಯತ್ನದಿಂದ ಅದೇ ಹಂತ ಮತ್ತೆ ಬರುತ್ತದೆ; ಎರಡನೆಯದನ್ನು ಕಡೆಗಣಿಸಲಾಗುತ್ತದೆ. ಉದಾ: ಆರ್ಡರ್ #1001, 20:57 ರ ಎರಡನೇ “ರೆಡಿ” ಕಡೆಗಣಿಸಲಾಗಿದೆ, ಇತಿಹಾಸದಲ್ಲಿ ಒಂದೇ ಘಟನೆ.'))}</p></div>`;
-      if (s === 'rejected') top = P.banner('ok', `<b>${esc(L(`Order #${o.no} rejected`, `ಆರ್ಡರ್ #${o.no} ಬೇಡ ಎನ್ನಲಾಗಿದೆ`))}</b><br>${esc(L('Reason: Item not available. The customer was told by SMS with your note.', 'ಕಾರಣ: ಐಟಂ ಸಿಗುವುದಿಲ್ಲ. ನಿಮ್ಮ ಸೂಚನೆಯೊಂದಿಗೆ ಗ್ರಾಹಕರಿಗೆ SMS ಮೂಲಕ ತಿಳಿಸಲಾಗಿದೆ.'))}`);
+      if (s === 'rejected') top = P.banner('ok', `<b>${esc(L(`Order #${o.no} rejected`, `ಆರ್ಡರ್ #${o.no} ಬೇಡ ಎನ್ನಲಾಗಿದೆ`))}</b><br>${esc(L(`Reason: ${reasonLabel(ctx.q.rr || 'item_unavailable')}.${ctx.q.rn ? ` Your note: “${ctx.q.rn}”.` : ''} The customer was told by SMS.`, `ಕಾರಣ: ${reasonLabel(ctx.q.rr || 'item_unavailable')}.${ctx.q.rn ? ` ನಿಮ್ಮ ಸೂಚನೆ: “${ctx.q.rn}”.` : ''} ಗ್ರಾಹಕರಿಗೆ SMS ಮೂಲಕ ತಿಳಿಸಲಾಗಿದೆ.`))}`);
       if (s === 'moved-on') {
         top = P.banner('err', `<b>${esc(P.t('errors.orderMovedOn'))}</b><br>${esc(L('The customer cancelled order #1039 at 12:24. Accept, tapped at 12:26 on the old screen, was refused, and so is Start preparing. Nothing was changed.', 'ಗ್ರಾಹಕರು ಆರ್ಡರ್ #1039 ಅನ್ನು 12:24 ಕ್ಕೆ ರದ್ದು ಮಾಡಿದ್ದಾರೆ. ಹಳೆಯ ಪರದೆಯಲ್ಲಿ 12:26 ಕ್ಕೆ ಒತ್ತಿದ ಒಪ್ಪು ತಿರಸ್ಕೃತ, ತಯಾರಿಸಲು ಶುರು ಕೂಡ ತಿರಸ್ಕೃತ. ಏನೂ ಬದಲಾಗಿಲ್ಲ.'))}`, { tc: ['TC-110', 'TC-117'], icon: 'ban' }) +
           `<div class="stack" style="--g:8px"><div class="eyebrow">${esc(L('Other orders that had moved on', 'ಮುಂದೆ ಹೋಗಿದ್ದ ಇತರ ಆರ್ಡರ್‌ಗಳು'))}</div>
@@ -505,17 +506,29 @@
     },
     mount(root, ctx) {
       wire(root);
+      const af = root.querySelector('form[data-accept]');
+      if (af) P.validate(af, (d) => P.setQ({ state: 'accepted', prep: d.prepOther || d.prep || '' }));
       const f = root.querySelector('form[data-reject]'); if (!f) return;
       const note = f.querySelector('[name=note]');
       const sync = () => { const r = f.querySelector('[name=reason]:checked'); note.required = !!(r && r.value === 'other'); note.dataset.msgs = JSON.stringify({ required: [P.t('errors.noteRequired'), P.t('errors.noteRequired')] }); };
       f.addEventListener('change', sync); sync();
-      P.validate(f, () => P.setQ({ state: 'rejected' }));
+      P.validate(f, (d) => P.setQ({ state: 'rejected', rr: d.reason, rn: (d.note || '').trim() }));
     },
   });
 
   /* =====================================================================
      Menu                                                          F-P03
      ===================================================================== */
+  // What a dish save confirms: the dish typed in (dn, dk, dc, dp, dv in the link), or the example dish.
+  function savedDish(ctx) {
+    const q = ctx.q, live = !!q.dn;
+    const nm = live ? L(q.dn, q.dk || q.dn) : P.nm(P.dishes(KEY).find((x) => x.key === 'nagvekars-thali').name);
+    const c = K.categories.find((x) => x.key === (live ? q.dc : 'thalis'));
+    const cat = c ? P.nm(c.name) : '', price = P.money(live ? +q.dp : 250), veg = live && q.dv === 'veg';
+    return { live, title: L(`${nm} saved`, `${nm} ಸೇವ್ ಆಯಿತು`),
+      body: L(`Customers now see it under ${cat} at ${price}, with the ${veg ? 'veg' : 'non-veg'} mark.`, `ಗ್ರಾಹಕರಿಗೆ ಈಗ ಇದು ‘${cat}’ ವಿಭಾಗದಲ್ಲಿ ${price} ಕ್ಕೆ, ${veg ? 'ವೆಜ್' : 'ನಾನ್ ವೆಜ್'} ಗುರುತಿನೊಂದಿಗೆ ಕಾಣುತ್ತದೆ.`),
+      short: L(`${nm} (${price}, ${veg ? 'veg' : 'non-veg'}) now shows to customers under ${cat}.`, `${nm} (${price}, ${veg ? 'ವೆಜ್' : 'ನಾನ್ ವೆಜ್'}) ಈಗ ಗ್ರಾಹಕರಿಗೆ ‘${cat}’ ವಿಭಾಗದಲ್ಲಿ ಕಾಣುತ್ತದೆ.`) };
+  }
   function dishRow(ctx, d, opt = {}) {
     const avail = opt.off ? false : d.available !== false;
     const href = ctx.href('partner/dish-edit', { d: d.key });
@@ -557,7 +570,7 @@
         return page(body, { title: L('Every restaurant’s menu', 'ಎಲ್ಲಾ ರೆಸ್ಟೋರೆಂಟ್‌ಗಳ ಮೆನು'), sub: L('Loaded from the menu rows MNU-002 to MNU-102', 'MNU-002 ರಿಂದ MNU-102 ಮೆನು ಸಾಲುಗಳಿಂದ'), back: ctx.href('partner/menu') });
       }
       let top = '', opt = {}, overlay = '';
-      if (s === 'saved') { top = P.banner('ok', `<b>${esc(P.t('menuEditor.savedNotice'))}</b> ${esc(L("Nagvekar's Thali (₹250, non-veg, with photo) now shows to customers under Thalis.", "ನಾಗ್ವೇಕರ್ಸ್ ಥಾಲಿ (₹250, ನಾನ್ ವೆಜ್, ಫೋಟೋದೊಂದಿಗೆ) ಈಗ ಗ್ರಾಹಕರಿಗೆ ‘ಊಟ’ ವಿಭಾಗದಲ್ಲಿ ಕಾಣುತ್ತದೆ."))}`, { tc: 'TC-122' }); opt.row = (d) => (d.key === 'nagvekars-thali' ? { hl: true, tc: 'TC-122' } : null); }
+      if (s === 'saved') { top = P.banner('ok', `<b>${esc(P.t('menuEditor.savedNotice'))}</b> ${esc(savedDish(ctx).live ? savedDish(ctx).short : L("Nagvekar's Thali (₹250, non-veg, with photo) now shows to customers under Thalis.", "ನಾಗ್ವೇಕರ್ಸ್ ಥಾಲಿ (₹250, ನಾನ್ ವೆಜ್, ಫೋಟೋದೊಂದಿಗೆ) ಈಗ ಗ್ರಾಹಕರಿಗೆ ‘ಊಟ’ ವಿಭಾಗದಲ್ಲಿ ಕಾಣುತ್ತದೆ."))}`, { tc: 'TC-122' }); opt.row = (d) => (!savedDish(ctx).live && d.key === 'nagvekars-thali' ? { hl: true, tc: 'TC-122' } : null); }
       if (s === 'sold-out') {
         top = P.banner('warn', `<b>${esc(L('Bangda Tawa Fry is now Not available', 'ಬಂಗುಡೆ ತವಾ ಫ್ರೈ ಈಗ ಸಿಗುವುದಿಲ್ಲ'))}</b><br>${esc(L('Customers who already have it in their cart cannot check out until they remove it (as with 20 × Holige in cart CRT-013).', 'ಅದನ್ನು ಈಗಾಗಲೇ ಕಾರ್ಟ್‌ನಲ್ಲಿ ಇಟ್ಟಿರುವ ಗ್ರಾಹಕರು ತೆಗೆದುಹಾಕುವವರೆಗೆ ಚೆಕ್‌ಔಟ್ ಮಾಡಲಾಗದು (CRT-013 ಕಾರ್ಟ್‌ನ 20 × ಹೋಳಿಗೆಯಂತೆ).'))}`, { tc: 'TC-130', icon: 'circle-slash' }) +
           P.banner('info', `<b>${esc(L('Order #1044 (2 × Bangda Tawa Fry) came a moment before', 'ಆರ್ಡರ್ #1044 (2 × ಬಂಗುಡೆ ತವಾ ಫ್ರೈ) ಸ್ವಲ್ಪ ಮೊದಲೇ ಬಂದಿದೆ'))}</b><br>${esc(L('That order stands. If you cannot make it, reject it with “Item not available”.', 'ಆ ಆರ್ಡರ್ ಹಾಗೆಯೇ ಇರುತ್ತದೆ. ಮಾಡಲು ಆಗದಿದ್ದರೆ “ಐಟಂ ಸಿಗುವುದಿಲ್ಲ” ಎಂದು ಬೇಡ ಎನ್ನಿ.'))}<div class="mt-2">${P.btn(L('Open order #1044', 'ಆರ್ಡರ್ #1044 ತೆರೆಯಿರಿ'), { kind: 'secondary', href: ctx.href('partner/order', { no: 1044, state: 'reject' }) })}</div>`, { tc: 'TC-538', icon: 'bell-ring' });
@@ -633,7 +646,7 @@
       const vThali = { cat: 'thalis', en: thali.name.en, kn: thali.name.kn, den: thali.description.en, dkn: thali.description.kn, price: thali.priceRupees, veg: 'nonveg', image: thali.image, photoInfo: L('nagvekars-thali.jpg · 1.2 MB · JPEG', 'nagvekars-thali.jpg · 1.2 MB · JPEG') };
       if (s === 'other') return page(P.ui.denied({ title: L('Not your dish', 'ಇದು ನಿಮ್ಮ ಐಟಂ ಅಲ್ಲ'), body: esc(L("The link points to Prameela Restaurant's Fish Thali. You can edit only Nagvekar's Restaurant's menu, so nothing was opened or saved (ACC-006).", 'ಲಿಂಕ್ ಪ್ರಮೀಳಾ ರೆಸ್ಟೋರೆಂಟ್‌ನ ಫಿಶ್ ಥಾಲಿಗೆ ಹೋಗುತ್ತದೆ. ನೀವು ನಾಗ್ವೇಕರ್ಸ್ ರೆಸ್ಟೋರೆಂಟ್ ಮೆನು ಮಾತ್ರ ಬದಲಿಸಬಹುದು; ಏನನ್ನೂ ತೆರೆದಿಲ್ಲ, ಉಳಿಸಿಲ್ಲ.')), tc: 'TC-676', action: P.btn(L('Back to your menu', 'ನಿಮ್ಮ ಮೆನುಗೆ ಹಿಂತಿರುಗಿ'), { href: ctx.href('partner/menu'), kind: 'secondary' }) }), { title: P.t('dishForm.editTitle') });
       if (s === 'saving') return page(`<div class="stack" style="--g:14px">${P.ui.loading('detail', 1)}${P.btn(P.t('common.saving'), { block: true, lg: true, disabled: true, icon: 'loader-circle' })}</div>`);
-      if (s === 'saved') return page(P.ui.success({ title: L("Nagvekar's Thali saved", 'ನಾಗ್ವೇಕರ್ಸ್ ಥಾಲಿ ಸೇವ್ ಆಯಿತು'), body: esc(L('Customers now see it under Thalis at ₹250, with its photo and the non-veg mark.', 'ಗ್ರಾಹಕರಿಗೆ ಈಗ ಇದು ‘ಊಟ’ ವಿಭಾಗದಲ್ಲಿ ₹250 ಕ್ಕೆ, ಫೋಟೋ ಮತ್ತು ನಾನ್ ವೆಜ್ ಗುರುತಿನೊಂದಿಗೆ ಕಾಣುತ್ತದೆ.')), tc: 'TC-122', action: `<div class="row wrap" style="--g:8px;justify-content:center">${P.btn(L('Back to menu', 'ಮೆನುಗೆ ಹಿಂತಿರುಗಿ'), { href: ctx.href('partner/menu', { state: 'saved' }) })}${P.btn(P.t('menuEditor.addDish'), { kind: 'secondary', icon: 'plus', href: ctx.href('partner/dish-edit') })}</div>` }));
+      if (s === 'saved') return page(P.ui.success({ title: savedDish(ctx).title, body: esc(savedDish(ctx).body), tc: 'TC-122', action: `<div class="row wrap" style="--g:8px;justify-content:center">${P.btn(L('Back to menu', 'ಮೆನುಗೆ ಹಿಂತಿರುಗಿ'), { href: ctx.href('partner/menu', { state: 'saved', dn: ctx.q.dn, dk: ctx.q.dk, dc: ctx.q.dc, dp: ctx.q.dp, dv: ctx.q.dv }) })}${P.btn(P.t('menuEditor.addDish'), { kind: 'secondary', icon: 'plus', href: ctx.href('partner/dish-edit') })}</div>` }));
       if (s === 'invalid') {
         const rows = [['TC-123', '₹ 0', P.t('errors.priceRange')], ['TC-124', '₹ 100001', P.t('errors.priceRange')], ['TC-125', '₹ 99.50', L('Whole rupees only, no paise', 'ಪೂರ್ಣ ರೂಪಾಯಿ ಮಾತ್ರ, ಪೈಸೆ ಬೇಡ')], ['TC-522', L('₹ -10 (Refund thali, Thalis)', '₹ -10 (Refund thali, ಊಟ)'), P.t('errors.priceRange')], ['TC-126', L('Name: (empty) / (empty)', 'ಹೆಸರು: (ಖಾಲಿ) / (ಖಾಲಿ)'), P.t('errors.nameRequired')], ['TC-127', L('Veg or non-veg: not chosen', 'ವೆಜ್ / ನಾನ್ ವೆಜ್: ಆರಿಸಿಲ್ಲ'), L('Choose veg or non-veg', 'ವೆಜ್ ಅಥವಾ ನಾನ್ ವೆಜ್ ಆರಿಸಿ')], ['TC-523', L('Category: (empty) · Uncategorised fry, ₹150', 'ವಿಭಾಗ: (ಖಾಲಿ) · Uncategorised fry, ₹150'), L('Choose a category', 'ವಿಭಾಗ ಆರಿಸಿ')]];
         const side = `<div class="stack" style="--g:8px"><div class="eyebrow">${esc(L('Every value refused, and the message shown', 'ತಿರಸ್ಕರಿಸಿದ ಮೌಲ್ಯಗಳು ಮತ್ತು ತೋರಿಸುವ ಸಂದೇಶ'))}</div>${listRows(rows.map(([a, b, c]) => [a, esc(b), esc(c)]), 'bad')}</div>`;
@@ -721,7 +734,7 @@
         const fld = photo.closest('.field'); fld.classList.toggle('invalid', !!m); fld.querySelector('.err-msg span').textContent = m;
       });
       syncName(); syncPrice();
-      P.validate(f, () => P.setQ({ state: 'saved' }));
+      P.validate(f, (d) => P.setQ({ state: 'saved', dn: (d.nameEn || '').trim() || (d.nameKn || '').trim(), dk: (d.nameKn || '').trim(), dc: d.category, dp: String(Math.round(Number(String(d.price).replace(/,/g, '')))), dv: d.veg }));
     },
   });
 
@@ -781,8 +794,15 @@
         const rows = [['TC-135', L('Weekday 0 sent to the server', 'ವಾರದ ದಿನ 0 ಸರ್ವರ್‌ಗೆ'), L('Refused: weekday must be 1 (Monday) to 7 (Sunday)', 'ತಿರಸ್ಕೃತ: ದಿನ 1 (ಸೋಮ) ರಿಂದ 7 (ಭಾನು) ಇರಬೇಕು')], ['TC-547', L('Weekday 8, 11:00 – 15:30', 'ವಾರದ ದಿನ 8, 11:00 – 15:30'), L('Refused: invalid weekday', 'ತಿರಸ್ಕೃತ: ತಪ್ಪಾದ ವಾರದ ದಿನ')], ['TC-136', L('Monday, range 1 sent twice', 'ಸೋಮವಾರ, ಅವಧಿ 1 ಎರಡು ಬಾರಿ'), L('Refused: that time range is already there', 'ತಿರಸ್ಕೃತ: ಆ ಅವಧಿ ಈಗಾಗಲೇ ಇದೆ')]];
         side = `<div class="stack" style="--g:8px"><div class="eyebrow">${esc(L('Also refused (the day picker cannot send these; the server checks too)', 'ಇವೂ ತಿರಸ್ಕೃತ (ದಿನದ ಆಯ್ಕೆ ಇವುಗಳನ್ನು ಕಳುಹಿಸಲಾಗದು; ಸರ್ವರ್ ಕೂಡ ಪರಿಶೀಲಿಸುತ್ತದೆ)'))}</div>${listRows(rows.map(([a, b, c]) => [a, esc(b), esc(c)]), 'bad')}</div>`;
       }
-      const val = (n) => { const base = K.hours[String(n)]; if (s !== 'invalid') return base; if (n === 1) return [{ opens: '15:30', closes: '11:00' }, base[1]]; if (n === 2) return [{ opens: '11:00', closes: '24:01' }, base[1]]; if (n === 3) return [{ opens: '11:00', closes: '11:00' }, base[1]]; return base; };
-      if (s === 'saved') top = P.banner('ok', `<b>${esc(P.t('hoursEditor.saved'))}</b> ${esc(L('Every day 11:00 – 15:30 and 18:30 – 22:30. Customers see Open or Closed at these times.', 'ಪ್ರತಿದಿನ 11:00 – 15:30 ಮತ್ತು 18:30 – 22:30. ಈ ಸಮಯದಲ್ಲಿ ಗ್ರಾಹಕರಿಗೆ ತೆರೆದಿದೆ / ಮುಚ್ಚಿದೆ ಎಂದು ಕಾಣುತ್ತದೆ.'))}`, { tc: 'TC-131' });
+      // Saved hours come back in the link (h = 7 days, | between days, x = closed) so the page shows what was saved.
+      const savedH = s === 'saved' && ctx.q.h ? ctx.q.h.split('|').map((d) => (d === 'x' ? [] : d.split(',').map((r) => { const [opens, closes] = r.split('-'); return { opens, closes }; }))) : null;
+      const val = (n) => { if (savedH && savedH[n - 1]) return savedH[n - 1]; const base = K.hours[String(n)]; if (s !== 'invalid') return base; if (n === 1) return [{ opens: '15:30', closes: '11:00' }, base[1]]; if (n === 2) return [{ opens: '11:00', closes: '24:01' }, base[1]]; if (n === 3) return [{ opens: '11:00', closes: '11:00' }, base[1]]; return base; };
+      if (s === 'saved') {
+        const fmt = (sl) => (sl.length ? sl.map((r) => `${r.opens} – ${r.closes}`).join(L(' and ', ' ಮತ್ತು ')) : L('closed', 'ಮುಚ್ಚಿದೆ'));
+        const lines = savedH ? savedH.map(fmt) : null;
+        const summary = !lines ? L('Every day 11:00 – 15:30 and 18:30 – 22:30.', 'ಪ್ರತಿದಿನ 11:00 – 15:30 ಮತ್ತು 18:30 – 22:30.') : lines.every((x) => x === lines[0]) ? L(`Every day ${lines[0]}.`, `ಪ್ರತಿದಿನ ${lines[0]}.`) : lines.map((x, i) => `${dayName(i + 1)} ${x}`).join(' · ') + '.';
+        top = P.banner('ok', `<b>${esc(P.t('hoursEditor.saved'))}</b> ${esc(summary)} ${esc(L('Customers see Open or Closed at these times.', 'ಈ ಸಮಯದಲ್ಲಿ ಗ್ರಾಹಕರಿಗೆ ತೆರೆದಿದೆ / ಮುಚ್ಚಿದೆ ಎಂದು ಕಾಣುತ್ತದೆ.'))}`, { tc: 'TC-131' });
+      }
       if (s === 'error') top = P.banner('err', `<b>${esc(L('Hours not saved', 'ಸಮಯ ಉಳಿಸಲಾಗಲಿಲ್ಲ'))}</b><br>${esc(L('No internet. Your changes are still here; try again.', 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಬದಲಾವಣೆಗಳು ಇಲ್ಲೇ ಇವೆ; ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'))}`);
       const intro = `<div class="row wrap between" style="--g:8px"><p class="small muted" style="flex:1 1 260px">${esc(P.t('hoursEditor.help'))} ${esc(L('Use 24:00 for midnight.', 'ಮಧ್ಯರಾತ್ರಿಗೆ 24:00 ಹಾಕಿ.'))}</p><div class="row wrap" style="--g:8px">${P.btn(L('Close for now', 'ಸದ್ಯಕ್ಕೆ ಮುಚ್ಚಿ'), { kind: 'secondary', icon: 'door-closed', href: ctx.href('partner/closure') })}${P.btn(L('Every restaurant', 'ಎಲ್ಲಾ ರೆಸ್ಟೋರೆಂಟ್'), { kind: 'ghost', icon: 'list', href: ctx.href('partner/hours', { state: 'all' }) })}</div></div>`;
       const sees = custSees(P.t('kitchenState.open') + ' · ' + P.t('kitchenState.closesAt', { time: '15:30' }), s === 'normal' ? 'TC-131' : null);
@@ -808,7 +828,10 @@
         }
       };
       f.addEventListener('input', sync); f.addEventListener('change', sync); sync();
-      P.validate(f, () => P.setQ({ state: 'saved' }));
+      P.validate(f, () => {
+        const h = [1, 2, 3, 4, 5, 6, 7].map((n) => { if (f[`closed-${n}`].checked) return 'x'; return [0, 1].map((i) => [f[`o-${n}-${i}`].value, f[`c-${n}-${i}`].value]).filter(([o, c]) => o && c).map(([o, c]) => `${o}-${c}`).join(',') || 'x'; }).join('|');
+        P.setQ({ state: 'saved', h });
+      });
     },
   });
 

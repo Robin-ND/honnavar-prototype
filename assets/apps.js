@@ -43,6 +43,7 @@
       { id: 'riders', label: ['Riders', 'ರೈಡರ್‌ಗಳು'], icon: 'bike', to: 'admin/riders' },
       { id: 'zones', label: ['Zones & fees', 'ವಲಯ ಮತ್ತು ಶುಲ್ಕ'], icon: 'map', to: 'admin/zones' },
       { id: 'complaints', label: ['Refunds & complaints', 'ಮರುಪಾವತಿ ಮತ್ತು ದೂರು'], icon: 'message-square-warning', to: 'admin/complaints' },
+      { id: 'refund-rules', label: ['Refund rules', 'ಮರುಪಾವತಿ ನಿಯಮಗಳು'], icon: 'scale', to: 'admin/refund-rules' },
       { id: 'settlements', label: ['Settlements', 'ಸೆಟಲ್‌ಮೆಂಟ್'], icon: 'landmark', to: 'admin/settlements' },
       { id: 'customers', label: ['Customers', 'ಗ್ರಾಹಕರು'], icon: 'users', to: 'admin/customers' },
       { id: 'reports', label: ['Reports', 'ವರದಿಗಳು'], icon: 'chart-column', to: 'admin/reports' },

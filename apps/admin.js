@@ -1052,6 +1052,100 @@
   });
 
   /* ======================================================================
+     Refund and cancellation rules (F-O07, proposed 29 Dec: TC-727, TC-730 to TC-737)
+     Admin settings, not fixed in code. Values are starting values (to confirm: Q-35, Q-43, Q-44).
+     ====================================================================== */
+  const RR_STAGES = [
+    ['placed', ['Placed (before the restaurant accepts)', 'ಆರ್ಡರ್ ಮಾಡಲಾಗಿದೆ (ರೆಸ್ಟೋರೆಂಟ್ ಒಪ್ಪುವ ಮೊದಲು)'], 0, 0],
+    ['accepted', ['Accepted, not cooking yet', 'ಒಪ್ಪಲಾಗಿದೆ, ಇನ್ನೂ ಅಡುಗೆ ಆರಂಭವಾಗಿಲ್ಲ'], 0, 0],
+    ['preparing', ['Preparing', 'ತಯಾರಾಗುತ್ತಿದೆ'], 50, 0],
+    ['ready', ['Ready for pickup', 'ಪಿಕಪ್‌ಗೆ ಸಿದ್ಧ'], 100, 0],
+  ];
+  const RR_BEARERS = [['restaurant', ['Restaurant', 'ರೆಸ್ಟೋರೆಂಟ್']], ['rider', ['Rider', 'ರೈಡರ್']], ['platform', ['Platform (Honnavar)', 'ಪ್ಲಾಟ್‌ಫಾರ್ಮ್ (ಹೊನ್ನಾವರ)']], ['none', ['No refund', 'ಮರುಪಾವತಿ ಇಲ್ಲ']]];
+  const RR_REASONS = [
+    ['missing', ['Missing or wrong item', 'ಐಟಂ ಕಾಣೆ ಅಥವಾ ತಪ್ಪು'], 'restaurant'],
+    ['quality', ['Food quality', 'ಊಟದ ಗುಣಮಟ್ಟ'], 'restaurant'],
+    ['cannot', ['Restaurant cannot fulfil the order', 'ರೆಸ್ಟೋರೆಂಟ್ ಆರ್ಡರ್ ಪೂರೈಸಲಾಗದು'], 'restaurant'],
+    ['spilled', ['Food damaged or spilled on the way', 'ದಾರಿಯಲ್ಲಿ ಊಟ ಹಾಳಾಗಿದೆ ಅಥವಾ ಚೆಲ್ಲಿದೆ'], 'rider'],
+    ['notdelivered', ['Not delivered', 'ತಲುಪಿಸಿಲ್ಲ'], 'rider'],
+    ['late', ['Very late because of the rider', 'ರೈಡರ್‌ನಿಂದ ತುಂಬಾ ತಡ'], 'rider'],
+    ['failure', ['Payment or app failure', 'ಪಾವತಿ ಅಥವಾ ಆ್ಯಪ್ ದೋಷ'], 'platform'],
+    ['norider', ['No rider available', 'ರೈಡರ್ ಲಭ್ಯವಿಲ್ಲ'], 'platform'],
+    ['refused', ['Customer refused or could not be reached', 'ಗ್ರಾಹಕರು ನಿರಾಕರಿಸಿದರು ಅಥವಾ ಸಂಪರ್ಕಕ್ಕೆ ಸಿಗಲಿಲ್ಲ'], 'none'],
+  ];
+  const rrBearer = (v) => L(...(RR_BEARERS.find((b) => b[0] === v) || RR_BEARERS[3])[1]);
+  SCR({
+    id: 'admin/refund-rules', order: 72, flow: 'F-O07', features: ['F-O07', 'F-C10'], title: ['Refund and cancellation rules', 'ಮರುಪಾವತಿ ಮತ್ತು ರದ್ದತಿ ನಿಯಮಗಳು'], tab: 'refund-rules', next: ['admin/complaints'],
+    states: [
+      { id: 'normal', label: 'Current rules (proposed)', kind: 'data', tcs: ['TC-730', 'TC-731', 'TC-732', 'TC-733'] },
+      { id: 'saved', label: 'Rules saved (proposed)', kind: 'success', tcs: ['TC-730', 'TC-734'] },
+      { id: 'invalid', label: 'Invalid values (proposed)', kind: 'validation', tcs: ['TC-735'] },
+      { id: 'open-orders', label: 'Open orders keep their rules (proposed)', kind: 'edge', tcs: ['TC-727', 'TC-734'] },
+      { id: 'history', label: 'Change log and help page (proposed)', kind: 'data', tcs: ['TC-737'] },
+      { id: 'denied', label: 'Restaurant login tries to change (proposed)', kind: 'denied', tcs: ['TC-736'] },
+      { id: 'loading', label: 'Loading', kind: 'loading', tcs: [] },
+      { id: 'error', label: 'Could not load', kind: 'error', tcs: [] },
+    ],
+    render(ctx) {
+      const s = ctx.state;
+      const base = { title: L('Refund and cancellation rules', 'ಮರುಪಾವತಿ ಮತ್ತು ರದ್ದತಿ ನಿಯಮಗಳು'), sub: L('Set by the admin; each order keeps the rules it was placed under', 'ನಿರ್ವಾಹಕರು ಹೊಂದಿಸುತ್ತಾರೆ; ಪ್ರತಿ ಆರ್ಡರ್ ಮಾಡಿದಾಗಿನ ನಿಯಮಗಳನ್ನೇ ಉಳಿಸಿಕೊಳ್ಳುತ್ತದೆ'), tab: 'refund-rules' };
+      if (s === 'loading') return page(ctx, { ...base, body: loadingBody('table', 6) });
+      if (s === 'error') return page(ctx, { ...base, body: errBody(['the rules', 'ನಿಯಮಗಳನ್ನು']) });
+      if (s === 'denied') return page(ctx, { ...base, noTabs: true, body: P.ui.denied({ title: L('Only the admin can change these rules', 'ಈ ನಿಯಮಗಳನ್ನು ನಿರ್ವಾಹಕರು ಮಾತ್ರ ಬದಲಿಸಬಹುದು'), body: L("Signed in as Ganesh (9000000301), a Nagvekar's Restaurant login. Restaurant, rider and customer logins cannot open or change the refund and cancellation rules. Nothing was changed, and the attempt was logged.", 'ಗಣೇಶ್ (9000000301), ನಾಗ್ವೇಕರ್ಸ್ ರೆಸ್ಟೋರೆಂಟ್ ಲಾಗಿನ್ ಆಗಿ ಸೈನ್ ಇನ್. ರೆಸ್ಟೋರೆಂಟ್, ರೈಡರ್ ಮತ್ತು ಗ್ರಾಹಕ ಲಾಗಿನ್‌ಗಳು ಮರುಪಾವತಿ ಮತ್ತು ರದ್ದತಿ ನಿಯಮಗಳನ್ನು ತೆರೆಯಲು ಅಥವಾ ಬದಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ಏನೂ ಬದಲಾಗಿಲ್ಲ; ಪ್ರಯತ್ನವನ್ನು ದಾಖಲಿಸಲಾಗಿದೆ.'), tc: 'TC-736', action: P.btn(L('Sign in as operator', 'ಆಪರೇಟರ್ ಆಗಿ ಸೈನ್ ಇನ್'), { href: ctx.href('admin/login'), icon: 'log-in' }) }) });
+      const inv = s === 'invalid';
+      const ver = s === 'saved' || s === 'history' || s === 'open-orders' ? 2 : 1;
+      const pct = (st) => (inv && st === 'preparing' ? '120' : ver === 2 && st === 'preparing' ? '60' : String(RR_STAGES.find((x) => x[0] === st)[2]));
+      const fix = (st) => (inv && st === 'accepted' ? '-10' : String(RR_STAGES.find((x) => x[0] === st)[3]));
+      const stageRows = RR_STAGES.map(([st, lab]) => `<div class="card flat pad stack" style="--g:8px"><b>${esc(L(...lab))}</b><div class="adm-form two" style="gap:10px">
+        ${P.field({ name: `rr-${st}-pct`, type: 'number', step: 1, inputmode: 'numeric', label: L('% of food value', 'ಊಟದ ಮೌಲ್ಯದ %'), required: true, min: 0, max: 100, value: pct(st), error: inv && st === 'preparing' ? L('Charge must be between 0 and 100%', 'ಶುಲ್ಕ 0 ರಿಂದ 100% ಒಳಗಿರಬೇಕು') : '', tc: inv && st === 'preparing' ? 'TC-735' : null, msgs: { required: ['Enter a percentage (0 for none)', 'ಶೇಕಡಾ ನಮೂದಿಸಿ (ಇಲ್ಲದಿದ್ದರೆ 0)'], min: ['Charge must be between 0 and 100%', 'ಶುಲ್ಕ 0 ರಿಂದ 100% ಒಳಗಿರಬೇಕು'], max: ['Charge must be between 0 and 100%', 'ಶುಲ್ಕ 0 ರಿಂದ 100% ಒಳಗಿರಬೇಕು'], step: ['Whole numbers only', 'ಪೂರ್ಣ ಸಂಖ್ಯೆ ಮಾತ್ರ'] } })}
+        ${P.field({ name: `rr-${st}-fix`, type: 'number', step: 1, inputmode: 'numeric', label: L('Plus a fixed amount (₹)', 'ಜೊತೆಗೆ ನಿಗದಿತ ಮೊತ್ತ (₹)'), required: true, min: 0, value: fix(st), error: inv && st === 'accepted' ? L('Amount cannot be negative', 'ಮೊತ್ತ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು') : '', tc: inv && st === 'accepted' ? 'TC-735' : null, msgs: { required: ['Enter an amount (0 for none)', 'ಮೊತ್ತ ನಮೂದಿಸಿ (ಇಲ್ಲದಿದ್ದರೆ 0)'], min: ['Amount cannot be negative', 'ಮೊತ್ತ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು'], step: ['Whole rupees only', 'ಪೂರ್ಣ ರೂಪಾಯಿ ಮಾತ್ರ'] } })}</div></div>`).join('');
+      const stages = sec(L('Cancellation charge by order stage', 'ಆರ್ಡರ್ ಹಂತದ ಪ್ರಕಾರ ರದ್ದತಿ ಶುಲ್ಕ'), `<p class="small muted">${L('The customer sees the charge before confirming a cancel. The refund is the amount paid less the charge. After pickup, see "Cancel after pickup" below.', 'ರದ್ದು ದೃಢೀಕರಿಸುವ ಮೊದಲು ಗ್ರಾಹಕರು ಶುಲ್ಕ ನೋಡುತ್ತಾರೆ. ಮರುಪಾವತಿ = ಪಾವತಿಸಿದ ಮೊತ್ತ − ಶುಲ್ಕ. ಪಿಕಪ್ ನಂತರಕ್ಕೆ ಕೆಳಗಿನ “ಪಿಕಪ್ ನಂತರ ರದ್ದತಿ” ನೋಡಿ.')}</p><div class="grid t2" style="--g:10px">${stageRows}</div>
+        ${P.field({ name: 'rr-rider', type: 'select', label: L('Add the delivery cost once a rider is assigned', 'ರೈಡರ್ ನಿಯೋಜಿಸಿದ ನಂತರ ಡೆಲಿವರಿ ವೆಚ್ಚ ಸೇರಿಸಿ'), required: true, value: 'yes', options: [['yes', L('Yes: the rider is paid for the trip', 'ಹೌದು: ರೈಡರ್‌ಗೆ ಪ್ರಯಾಣದ ಹಣ')], ['no', L('No', 'ಇಲ್ಲ')]] })}`, { tc: 'TC-730' });
+      const bearRows = RR_REASONS.map(([id, lab, b]) => { const bad = inv && id === 'spilled'; return `<div class="row between wrap" style="--g:8px;border-top:1px solid var(--line);padding-top:8px"><span class="grow small b">${esc(L(...lab))}</span><div style="min-width:200px">${P.field({ name: `rr-b-${id}`, type: 'select', label: L('Who bears it', 'ಯಾರು ಭರಿಸುತ್ತಾರೆ'), required: true, placeholder: L('Choose who bears this refund', 'ಈ ಮರುಪಾವತಿ ಯಾರು ಭರಿಸುತ್ತಾರೆ ಆರಿಸಿ'), value: bad ? '' : b, options: RR_BEARERS.map(([v, l]) => [v, L(...l)]), error: bad ? L('Choose who bears this refund', 'ಈ ಮರುಪಾವತಿ ಯಾರು ಭರಿಸುತ್ತಾರೆ ಆರಿಸಿ') : '', tc: bad ? 'TC-735' : null, msgs: { required: ['Choose who bears this refund', 'ಈ ಮರುಪಾವತಿ ಯಾರು ಭರಿಸುತ್ತಾರೆ ಆರಿಸಿ'] } })}</div></div>`; }).join('');
+      const bearers = sec(L('Who bears each refund reason', 'ಪ್ರತಿ ಮರುಪಾವತಿ ಕಾರಣವನ್ನು ಯಾರು ಭರಿಸುತ್ತಾರೆ'), `<p class="small muted">${L('Honnavar refunds the customer through the payment gateway, then deducts the amount from the next payout of the restaurant or rider chosen here. "Platform" is not deducted from anyone.', 'ಹೊನ್ನಾವರ ಪಾವತಿ ಗೇಟ್‌ವೇ ಮೂಲಕ ಗ್ರಾಹಕರಿಗೆ ಮರುಪಾವತಿಸುತ್ತದೆ, ನಂತರ ಇಲ್ಲಿ ಆರಿಸಿದ ರೆಸ್ಟೋರೆಂಟ್ ಅಥವಾ ರೈಡರ್‌ನ ಮುಂದಿನ ಪಾವತಿಯಿಂದ ಕಡಿತಗೊಳಿಸುತ್ತದೆ. “ಪ್ಲಾಟ್‌ಫಾರ್ಮ್” ಯಾರಿಂದಲೂ ಕಡಿತವಿಲ್ಲ.')}</p><div class="stack" style="--g:0">${bearRows}</div>`, { tc: 'TC-731' });
+      const windows = sec(L('Windows and other rules', 'ಸಮಯ ಮಿತಿ ಮತ್ತು ಇತರ ನಿಯಮಗಳು'), `<div class="adm-form two">
+        ${P.field({ name: 'rr-free', type: 'number', step: 1, inputmode: 'numeric', label: L('Free cancel after placing (seconds)', 'ಆರ್ಡರ್ ನಂತರ ಉಚಿತ ರದ್ದತಿ (ಸೆಕೆಂಡು)'), required: true, min: 0, value: '60', tc: 'TC-732', msgs: { required: ['Enter the seconds (0 for none)', 'ಸೆಕೆಂಡು ನಮೂದಿಸಿ (ಇಲ್ಲದಿದ್ದರೆ 0)'], min: ['Window cannot be negative', 'ಸಮಯ ಮಿತಿ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು'] } })}
+        ${P.field({ name: 'rr-complaint', type: 'number', step: 1, inputmode: 'numeric', label: L('Complaint window after delivery (hours)', 'ಡೆಲಿವರಿ ನಂತರ ದೂರು ನೀಡುವ ಸಮಯ (ಗಂಟೆ)'), required: true, min: 0, value: inv ? '-1' : '48', error: inv ? L('Window cannot be negative', 'ಸಮಯ ಮಿತಿ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು') : '', tc: inv ? 'TC-735' : 'TC-732', msgs: { required: ['Enter the hours', 'ಗಂಟೆ ನಮೂದಿಸಿ'], min: ['Window cannot be negative', 'ಸಮಯ ಮಿತಿ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು'] } })}
+        ${P.field({ name: 'rr-pickup', type: 'select', label: L('Cancel after pickup', 'ಪಿಕಪ್ ನಂತರ ರದ್ದತಿ'), required: true, value: 'support', options: [['support', L('Support only: the operator cancels with a reason', 'ಸಹಾಯವಾಣಿ ಮೂಲಕ ಮಾತ್ರ: ಆಪರೇಟರ್ ಕಾರಣದೊಂದಿಗೆ ರದ್ದುಮಾಡುತ್ತಾರೆ')], ['app', L('Allow in the app, with a reason', 'ಕಾರಣದೊಂದಿಗೆ ಆ್ಯಪ್‌ನಲ್ಲಿ ಅನುಮತಿಸಿ')]], tc: 'TC-733' })}
+        ${P.field({ name: 'rr-cash', type: 'select', label: L('Charges on cash orders', 'ನಗದು ಆರ್ಡರ್ ಮೇಲಿನ ಶುಲ್ಕ'), required: true, value: 'next', options: [['next', L('Add to the next order; cash on delivery off until paid', 'ಮುಂದಿನ ಆರ್ಡರ್‌ಗೆ ಸೇರಿಸಿ; ಪಾವತಿಸುವವರೆಗೆ ನಗದು ಡೆಲಿವರಿ ಇಲ್ಲ')], ['waive', L('Waive', 'ಮನ್ನಾ ಮಾಡಿ')]] })}</div>`);
+      const form = `<form data-validate="manual" data-rr-form class="stack" style="--g:16px">${inv ? P.errSummary('TC-735') : ''}${stages}${bearers}${windows}
+        <p class="small muted">${L('Saving creates a new rules version. Orders placed from then on use it; open orders keep the version they were placed under. Every change is logged.', 'ಉಳಿಸಿದಾಗ ಹೊಸ ನಿಯಮ ಆವೃತ್ತಿ ಆಗುತ್ತದೆ. ನಂತರದ ಆರ್ಡರ್‌ಗಳು ಅದನ್ನು ಬಳಸುತ್ತವೆ; ತೆರೆದ ಆರ್ಡರ್‌ಗಳು ಮಾಡಿದಾಗಿನ ಆವೃತ್ತಿಯನ್ನೇ ಉಳಿಸಿಕೊಳ್ಳುತ್ತವೆ. ಪ್ರತಿ ಬದಲಾವಣೆ ದಾಖಲಾಗುತ್ತದೆ.')}</p>
+        ${P.btn(L('Save rules', 'ನಿಯಮಗಳನ್ನು ಉಳಿಸಿ'), { type: 'submit', icon: 'check', block: true })}</form>`;
+      let top = P.banner('info', `<b>${toTC(L('Starting values', 'ಆರಂಭಿಕ ಮೌಲ್ಯಗಳು'))}</b><br>${L('These values are proposals until the client confirms them. The admin can change them at any time.', 'ಗ್ರಾಹಕ ಸಂಸ್ಥೆ ದೃಢೀಕರಿಸುವವರೆಗೆ ಇವು ಪ್ರಸ್ತಾವನೆಗಳು. ನಿರ್ವಾಹಕರು ಯಾವಾಗ ಬೇಕಾದರೂ ಬದಲಿಸಬಹುದು.')}`);
+      if (s === 'saved') top = P.banner('ok', `<b>${L('Rules saved: version 2', 'ನಿಯಮಗಳು ಉಳಿಸಲಾಗಿದೆ: ಆವೃತ್ತಿ 2')}</b><br>${L('Preparing charge changed from 50% to 60%. Orders placed from now on use version 2; open orders keep version 1. The change is in the log.', 'ತಯಾರಿಕೆ ಹಂತದ ಶುಲ್ಕ 50% ರಿಂದ 60% ಕ್ಕೆ ಬದಲಾಗಿದೆ. ಇನ್ನು ಮುಂದಿನ ಆರ್ಡರ್‌ಗಳು ಆವೃತ್ತಿ 2 ಬಳಸುತ್ತವೆ; ತೆರೆದ ಆರ್ಡರ್‌ಗಳು ಆವೃತ್ತಿ 1 ಉಳಿಸಿಕೊಳ್ಳುತ್ತವೆ. ಬದಲಾವಣೆ ದಾಖಲೆಯಲ್ಲಿದೆ.')}`, { tc: ['TC-730', 'TC-734'] });
+      if (inv) top = refusals(L('Every value refused, and the message shown', 'ತಿರಸ್ಕರಿಸಿದ ಮೌಲ್ಯಗಳು ಮತ್ತು ಸಂದೇಶ'), [
+        ['TC-735', L('Preparing charge 120%', 'ತಯಾರಿಕೆ ಶುಲ್ಕ 120%'), L('Charge must be between 0 and 100%', 'ಶುಲ್ಕ 0 ರಿಂದ 100% ಒಳಗಿರಬೇಕು')],
+        ['TC-735', L('Accepted fixed amount ₹-10', 'ಒಪ್ಪಿದ ಹಂತದ ನಿಗದಿತ ಮೊತ್ತ ₹-10'), L('Amount cannot be negative', 'ಮೊತ್ತ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು')],
+        ['TC-735', L('Complaint window −1 hours', 'ದೂರು ಸಮಯ −1 ಗಂಟೆ'), L('Window cannot be negative', 'ಸಮಯ ಮಿತಿ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು')],
+        ['TC-735', L('"Food damaged or spilled" with nobody chosen', '“ಊಟ ಹಾಳಾಗಿದೆ ಅಥವಾ ಚೆಲ್ಲಿದೆ” ಯಾರನ್ನೂ ಆರಿಸಿಲ್ಲ'), L('Choose who bears this refund', 'ಈ ಮರುಪಾವತಿ ಯಾರು ಭರಿಸುತ್ತಾರೆ ಆರಿಸಿ')]]);
+      if (s === 'open-orders') {
+        const o = P.order(1021); const food = o.itemTotal ?? (o.total - 30);
+        top = `<div class="stack" style="--g:8px"${P.tcAttr(['TC-734', 'TC-727'])}><div class="eyebrow">${L('Rules changed while orders are open', 'ಆರ್ಡರ್‌ಗಳು ತೆರೆದಿರುವಾಗ ನಿಯಮ ಬದಲಾವಣೆ')}</div><div class="grid t2" style="--g:8px">
+          <div class="card flat adm-rr"><b class="small">${L(`Order #1021 (${kName(o.kitchen)}), placed under version 1, cancelled while preparing`, `ಆರ್ಡರ್ #1021 (${kName(o.kitchen)}), ಆವೃತ್ತಿ 1 ರಲ್ಲಿ ಮಾಡಲಾಗಿದೆ, ತಯಾರಿಕೆ ವೇಳೆ ರದ್ದು`)}</b><div class="small adm-good">${ic('circle-check')}<span>${L(`Keeps 50%: charge ${P.money(Math.round(food * 0.5))} of ${P.money(food)} food`, `50% ಉಳಿಸಿಕೊಳ್ಳುತ್ತದೆ: ${P.money(food)} ಊಟದಲ್ಲಿ ${P.money(Math.round(food * 0.5))} ಶುಲ್ಕ`)}</span></div></div>
+          <div class="card flat adm-rr"><b class="small">${L('An order placed after version 2, cancelled while preparing', 'ಆವೃತ್ತಿ 2 ನಂತರ ಮಾಡಿದ ಆರ್ಡರ್, ತಯಾರಿಕೆ ವೇಳೆ ರದ್ದು')}</b><div class="small adm-warn">${ic('triangle-alert')}<span>${L(`Uses 60%: charge ${P.money(Math.round(food * 0.6))} on the same ${P.money(food)} food`, `60% ಬಳಸುತ್ತದೆ: ಅದೇ ${P.money(food)} ಊಟಕ್ಕೆ ${P.money(Math.round(food * 0.6))} ಶುಲ್ಕ`)}</span></div></div></div></div>`;
+      }
+      if (s === 'history') {
+        const log = [
+          ['v2', '29 Dec 16:40', L('Preparing charge 50% → 60%', 'ತಯಾರಿಕೆ ಶುಲ್ಕ 50% → 60%')],
+          ['v1', '29 Dec 10:00', L('Starting values set', 'ಆರಂಭಿಕ ಮೌಲ್ಯಗಳು ಹೊಂದಿಸಲಾಗಿದೆ')]];
+        const cols = [{ h: L('Version', 'ಆವೃತ್ತಿ') }, { h: L('When', 'ಯಾವಾಗ') }, { h: L('Who', 'ಯಾರು') }, { h: L('Change (old → new)', 'ಬದಲಾವಣೆ (ಹಳೆಯ → ಹೊಸ)') }];
+        const rows = log.map(([v, w, c]) => ({ tc: 'TC-737', cells: [`<b>${v}</b>`, `<span class="num small">${w}</span>`, 'Operations Admin (STF-001)', esc(c)], m: `<div class="grow stack" style="--g:4px"><div class="row between"><b>${v}</b><span class="num small muted">${w}</span></div><div class="small">${esc(c)}</div><div class="small muted">Operations Admin (STF-001)</div></div>` }));
+        const help = `<div class="card flat pad stack" style="--g:6px"${P.tcAttr('TC-737')}><div class="eyebrow">${L('What customers see on the help page', 'ಸಹಾಯ ಪುಟದಲ್ಲಿ ಗ್ರಾಹಕರು ನೋಡುವುದು')}</div><ul class="small stack" style="--g:4px;margin:0;padding-left:18px">
+          <li>${L('Free to cancel before the restaurant accepts, and within 60 seconds of ordering.', 'ರೆಸ್ಟೋರೆಂಟ್ ಒಪ್ಪುವ ಮೊದಲು ಮತ್ತು ಆರ್ಡರ್ ಮಾಡಿದ 60 ಸೆಕೆಂಡಿನೊಳಗೆ ಉಚಿತ ರದ್ದತಿ.')}</li>
+          <li>${L('While the food is being prepared: 60% of the food value is charged.', 'ಊಟ ತಯಾರಾಗುತ್ತಿರುವಾಗ: ಊಟದ ಮೌಲ್ಯದ 60% ಶುಲ್ಕ.')}</li>
+          <li>${L('When the food is ready: the full food value is charged.', 'ಊಟ ಸಿದ್ಧವಾದಾಗ: ಊಟದ ಪೂರ್ಣ ಮೌಲ್ಯ ಶುಲ್ಕ.')}</li>
+          <li>${L('After pickup: call support. No charge if the restaurant, rider or app caused the problem.', 'ಪಿಕಪ್ ನಂತರ: ಸಹಾಯವಾಣಿಗೆ ಕರೆ ಮಾಡಿ. ರೆಸ್ಟೋರೆಂಟ್, ರೈಡರ್ ಅಥವಾ ಆ್ಯಪ್ ಕಾರಣವಾದರೆ ಶುಲ್ಕ ಇಲ್ಲ.')}</li></ul></div>`;
+        return page(ctx, { ...base, body: `${sec(L('Change log', 'ಬದಲಾವಣೆ ದಾಖಲೆ'), tbl(ctx, cols, rows), { tc: 'TC-737' })}${help}` });
+      }
+      return page(ctx, { ...base, body: `${top}${form}` });
+    },
+    mount(root) {
+      const f = root.querySelector('[data-rr-form]'); if (!f) return;
+      P.validate(f, () => P.setQ({ state: 'saved' }));
+    },
+  });
+
+  /* ======================================================================
      Refunds and complaints (F-O07)
      ====================================================================== */
   const CT = { missing: ['Missing item', 'ಐಟಂ ಕಾಣೆಯಾಗಿದೆ'], cancelled: ['Cancelled order', 'ರದ್ದಾದ ಆರ್ಡರ್'], door: ['Refused at the door', 'ಬಾಗಿಲಲ್ಲಿ ನಿರಾಕರಣೆ'], noanswer: ['Restaurant did not answer', 'ರೆಸ್ಟೋರೆಂಟ್ ಉತ್ತರಿಸಲಿಲ್ಲ'], quality: ['Food quality', 'ಊಟದ ಗುಣಮಟ್ಟ'], late: ['Late delivery', 'ತಡವಾದ ಡೆಲಿವರಿ'] };
@@ -1309,6 +1403,9 @@
       { id: 'search', label: 'Search “Naik”', kind: 'data', tcs: [] },
       { id: 'block', label: 'Block: give a reason', kind: 'validation', tcs: [] },
       { id: 'blocked', label: 'Customer blocked', kind: 'success', tcs: ['TC-237', 'TC-238'] },
+      { id: 'delete', label: 'Delete on request: details (proposed)', kind: 'validation', tcs: [] },
+      { id: 'deleted', label: 'Account deleted on request (proposed)', kind: 'success', tcs: ['TC-706'] },
+      { id: 'delete-active', label: 'Delete refused: order in progress (proposed)', kind: 'denied', tcs: ['TC-707'] },
       { id: 'empty', label: 'No match', kind: 'empty', tcs: [] },
       { id: 'loading', label: 'Loading', kind: 'loading', tcs: [] },
       { id: 'error', label: 'Could not load', kind: 'error', tcs: [] },
@@ -1322,13 +1419,18 @@
       if (s === 'error') return page(ctx, { ...base, body: search + errBody(['customers', 'ಗ್ರಾಹಕರನ್ನು']) });
       if (s === 'empty') return page(ctx, { ...base, body: search + P.ui.empty({ icon: 'search-x', title: L('No customer matches “zzz”', '“zzz” ಗೆ ಹೊಂದುವ ಗ್ರಾಹಕರಿಲ್ಲ'), body: L('Try a name, a 10-digit phone number or an ID like CUS-004.', 'ಹೆಸರು, 10 ಅಂಕಿಯ ಫೋನ್ ಅಥವಾ CUS-004 ರೀತಿಯ ID ಪ್ರಯತ್ನಿಸಿ.'), action: P.btn(L('Clear search', 'ಹುಡುಕಾಟ ತೆರವು'), { kind: 'secondary', attrs: 'data-to-state="normal"' }) }) });
       const blockedId = s === 'blocked' ? ctx.q.c || 'CUS-004' : '';
+      // Proposed 22 Dec (FR-C12-07, TC-706/707): until in-app deletion arrives in Part B, the operator deletes an account when the customer asks.
+      const deletedId = s === 'deleted' ? ctx.q.c || 'CUS-011' : '';
       const list = D.customers.filter((c) => !q || (c.name + c.phone + c.id).toLowerCase().includes(q));
-      const st = (c) => (c.id === blockedId ? P.tag(L('Blocked', 'ನಿರ್ಬಂಧಿತ'), 'bad', 'ban') : P.tag(L('Active', 'ಸಕ್ರಿಯ'), 'ok'));
-      const act = (c) => (c.id === blockedId ? P.btn(L('Unblock', 'ನಿರ್ಬಂಧ ತೆಗೆಯಿರಿ'), { kind: 'secondary', icon: 'circle-play', attrs: 'data-to-state="normal"' }) : P.btn(L('Block', 'ನಿರ್ಬಂಧಿಸಿ'), { kind: 'ghost', icon: 'ban', href: ctx.href('admin/customers', { state: 'block', c: c.id }) }));
+      const st = (c) => (c.id === deletedId ? P.tag(L('Deleted', 'ಅಳಿಸಲಾಗಿದೆ'), 'bad', 'user-x') : c.id === blockedId ? P.tag(L('Blocked', 'ನಿರ್ಬಂಧಿತ'), 'bad', 'ban') : P.tag(L('Active', 'ಸಕ್ರಿಯ'), 'ok'));
+      const cname = (c) => (c.id === deletedId ? L('Deleted customer', 'ಅಳಿಸಿದ ಗ್ರಾಹಕ') : c.name);
+      const cphone = (c) => (c.id === deletedId ? '-' : c.phone);
+      const delBtn = (c) => P.btn(L('Delete on request', 'ವಿನಂತಿಯಂತೆ ಅಳಿಸಿ'), { kind: 'ghost', icon: 'user-x', href: ctx.href('admin/customers', { state: openOf(c.id) ? 'delete-active' : 'delete', c: c.id }) });
+      const act = (c) => (c.id === deletedId ? '' : `<div class="row wrap" style="--g:6px">${c.id === blockedId ? P.btn(L('Unblock', 'ನಿರ್ಬಂಧ ತೆಗೆಯಿರಿ'), { kind: 'secondary', icon: 'circle-play', attrs: 'data-to-state="normal"' }) : P.btn(L('Block', 'ನಿರ್ಬಂಧಿಸಿ'), { kind: 'ghost', icon: 'ban', href: ctx.href('admin/customers', { state: 'block', c: c.id }) })}${delBtn(c)}</div>`);
       const rows = list.map((c) => { const os = nOrders(c.id); const last = os.map((o) => o.placedAt).sort().pop(); return {
-        attrs: ` data-text="${esc((c.name + ' ' + c.phone + ' ' + c.id).toLowerCase())}"`,
-        cells: [`<div class="row" style="--g:10px"><span class="avatar">${esc(ini(c.name))}</span><div><b>${esc(c.name)}</b><div class="small muted">${c.id}</div></div></div>`, `<span class="num">${esc(c.phone)}</span>`, `<span class="num">${os.length}</span>`, `<span class="num small">${last ? esc(dt(last)) : '-'}</span>`, st(c), act(c)],
-        m: `<div class="grow stack" style="--g:4px"><div class="row between" style="--g:8px"><b>${esc(c.name)}</b>${st(c)}</div><div class="small muted">${c.id} · ${esc(c.phone)} · ${L(`${os.length} orders`, `${os.length} ಆರ್ಡರ್`)}</div><div>${act(c)}</div></div>` }; });
+        attrs: ` data-text="${esc((cname(c) + ' ' + cphone(c) + ' ' + c.id).toLowerCase())}"`,
+        cells: [`<div class="row" style="--g:10px"><span class="avatar">${esc(ini(cname(c)))}</span><div><b>${esc(cname(c))}</b><div class="small muted">${c.id}</div></div></div>`, `<span class="num">${esc(cphone(c))}</span>`, `<span class="num">${os.length}</span>`, `<span class="num small">${last ? esc(dt(last)) : '-'}</span>`, st(c), act(c)],
+        m: `<div class="grow stack" style="--g:4px"><div class="row between" style="--g:8px"><b>${esc(cname(c))}</b>${st(c)}</div><div class="small muted">${c.id} · ${esc(cphone(c))} · ${L(`${os.length} orders`, `${os.length} ಆರ್ಡರ್`)}</div><div>${act(c)}</div></div>` }; });
       const cols = [{ h: L('Customer', 'ಗ್ರಾಹಕ') }, { h: L('Phone', 'ಫೋನ್') }, { h: L('Orders', 'ಆರ್ಡರ್'), cls: 'num' }, { h: L('Last order', 'ಕೊನೆಯ ಆರ್ಡರ್'), cls: 'adm-wonly' }, { h: L('Status', 'ಸ್ಥಿತಿ') }, { h: '' }];
       let top = '', overlay = '';
       const bc = cust(ctx.q.c || 'CUS-004'), bOn = openOf(bc.id);
@@ -1338,6 +1440,18 @@
       if (s === 'block') overlay = P.ui.sheet(`<form data-validate="manual" data-block-form class="stack" style="--g:14px"><h2 class="modal-h">${esc(L(`Block ${bc.name} (${bc.id})?`, `${bc.name} (${bc.id}) ನಿರ್ಬಂಧಿಸಬೇಕೇ?`))}</h2><p class="small muted">${esc(L(`${bc.name} will not be able to place new orders.${bOn ? ` The order on the way (#${bOn.no}) still completes.` : ''}`, `ಅವರು ಹೊಸ ಆರ್ಡರ್ ಮಾಡಲಾಗದು.${bOn ? ` ದಾರಿಯಲ್ಲಿರುವ #${bOn.no} ಪೂರ್ಣಗೊಳ್ಳುತ್ತದೆ.` : ''}`))}</p>${P.errSummary()}
         ${P.field({ name: 'breason', type: 'textarea', rows: 3, label: L('Reason', 'ಕಾರಣ'), required: true, value: '', maxlength: 300, error: ctx.q.c ? '' : L('Enter a reason to block', 'ನಿರ್ಬಂಧಕ್ಕೆ ಕಾರಣ ನಮೂದಿಸಿ'), msgs: { required: ['Enter a reason to block', 'ನಿರ್ಬಂಧಕ್ಕೆ ಕಾರಣ ನಮೂದಿಸಿ'] } })}
         <div class="row wrap" style="--g:8px;justify-content:flex-end">${P.btn(L('Cancel', 'ರದ್ದುಮಾಡಿ'), { kind: 'ghost', attrs: 'data-to-state="normal"' })}${P.btn(L('Block', 'ನಿರ್ಬಂಧಿಸಿ'), { kind: 'danger', type: 'submit', icon: 'ban' })}</div></form>`);
+      const dc = cust(ctx.q.c || 'CUS-011'), dPast = nOrders(dc.id).map((o) => '#' + o.no);
+      if (s === 'deleted') { const via = { call: L('phone call', 'ಫೋನ್ ಕರೆ'), whatsapp: L('WhatsApp message', 'ವಾಟ್ಸ್‌ಆ್ಯಪ್ ಸಂದೇಶ'), email: L('email', 'ಇಮೇಲ್') }[ctx.q.via || 'call'] || ctx.q.via, why = ctx.q.why || L('No longer uses the service', 'ಸೇವೆಯನ್ನು ಇನ್ನು ಬಳಸುವುದಿಲ್ಲ'); top = `<div class="stack" style="--g:10px">${P.banner('ok', `<b>${esc(L(`Account deleted: ${dc.name} (${dc.id})`, `ಖಾತೆ ಅಳಿಸಲಾಗಿದೆ: ${dc.name} (${dc.id})`))}</b><br>${L('Name, phone number, saved addresses and voice notes removed. Every session ended, so this account cannot be signed in to again.', 'ಹೆಸರು, ಫೋನ್ ಸಂಖ್ಯೆ, ಉಳಿಸಿದ ವಿಳಾಸಗಳು ಮತ್ತು ಧ್ವನಿ ಟಿಪ್ಪಣಿಗಳನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ. ಎಲ್ಲಾ ಸೆಷನ್‌ಗಳು ಮುಗಿದಿವೆ, ಈ ಖಾತೆಗೆ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಆಗಲು ಸಾಧ್ಯವಿಲ್ಲ.')}`, { tc: 'TC-706', icon: 'user-x' })}
+        <div class="card flat pad small"${P.tcAttr('TC-706')}><b>${dPast.length ? L(`Past orders ${dPast.join(', ')}:`, `ಹಿಂದಿನ ಆರ್ಡರ್‌ಗಳು ${dPast.join(', ')}:`) : L('Past orders:', 'ಹಿಂದಿನ ಆರ್ಡರ್‌ಗಳು:')}</b> ${dPast.length ? L('kept for the records and shown as “Deleted customer”, with no name, phone or address.', 'ದಾಖಲೆಗಾಗಿ ಉಳಿಸಲಾಗಿದೆ ಮತ್ತು ಹೆಸರು, ಫೋನ್ ಅಥವಾ ವಿಳಾಸವಿಲ್ಲದೆ “ಅಳಿಸಿದ ಗ್ರಾಹಕ” ಎಂದು ತೋರಿಸಲಾಗುತ್ತದೆ.') : L('none.', 'ಯಾವುದೂ ಇಲ್ಲ.')}</div>
+        <div class="card flat pad small"${P.tcAttr('TC-706')}><b>${L('Logged:', 'ದಾಖಲಿಸಲಾಗಿದೆ:')}</b> ${esc(L(`request by ${via} on 17 Dec, 11:20 · reason “${why}” · deleted by ${opName()}.`, `ಡಿಸೆಂ 17, 11:20 ರ ${via} ವಿನಂತಿ · ಕಾರಣ “${why}” · ಅಳಿಸಿದವರು ${opName()}.`))}</div></div>`; }
+      if (s === 'delete') overlay = P.ui.sheet(`<form data-validate="manual" data-del-form class="stack" style="--g:14px"><h2 class="modal-h">${esc(L(`Delete ${dc.name} (${dc.id}) on request?`, `${dc.name} (${dc.id}) ಅವರ ವಿನಂತಿಯಂತೆ ಅಳಿಸಬೇಕೇ?`))}</h2>
+        <p class="small muted">${L('The name, phone, addresses and voice notes are removed and every session ends. Past orders stay for the records as “Deleted customer”. This cannot be undone.', 'ಅವರ ಹೆಸರು, ಫೋನ್, ವಿಳಾಸಗಳು ಮತ್ತು ಧ್ವನಿ ಟಿಪ್ಪಣಿಗಳನ್ನು ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ ಮತ್ತು ಎಲ್ಲಾ ಸೆಷನ್‌ಗಳು ಮುಗಿಯುತ್ತವೆ. ಹಿಂದಿನ ಆರ್ಡರ್‌ಗಳು “ಅಳಿಸಿದ ಗ್ರಾಹಕ” ಎಂದು ದಾಖಲೆಗಾಗಿ ಉಳಿಯುತ್ತವೆ. ಇದನ್ನು ಹಿಂತಿರುಗಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.')}</p>${P.errSummary()}
+        ${P.field({ name: 'dvia', type: 'select', label: L('How the customer asked', 'ಗ್ರಾಹಕರು ಹೇಗೆ ಕೇಳಿದರು'), required: true, value: 'call', options: [['call', L('Phone call to support', 'ಬೆಂಬಲಕ್ಕೆ ಫೋನ್ ಕರೆ')], ['whatsapp', L('WhatsApp message', 'ವಾಟ್ಸ್‌ಆ್ಯಪ್ ಸಂದೇಶ')], ['email', L('Email', 'ಇಮೇಲ್')]] })}
+        ${P.field({ name: 'dreason', type: 'textarea', rows: 3, label: L('Reason given', 'ನೀಡಿದ ಕಾರಣ'), required: true, value: '', maxlength: 300, error: ctx.q.c ? '' : L('Enter the reason the customer gave', 'ಗ್ರಾಹಕರು ನೀಡಿದ ಕಾರಣ ನಮೂದಿಸಿ'), msgs: { required: ['Enter the reason the customer gave', 'ಗ್ರಾಹಕರು ನೀಡಿದ ಕಾರಣ ನಮೂದಿಸಿ'] } })}
+        <div class="row wrap" style="--g:8px;justify-content:flex-end">${P.btn(L('Cancel', 'ರದ್ದುಮಾಡಿ'), { kind: 'ghost', attrs: 'data-to-state="normal"' })}${P.btn(L('Delete account', 'ಖಾತೆ ಅಳಿಸಿ'), { kind: 'danger', type: 'submit', icon: 'user-x' })}</div></form>`);
+      if (s === 'delete-active') { const ac = cust(ctx.q.c || 'CUS-007'), ao = openOf(ac.id), an = ao ? ao.no : 1027; overlay = P.ui.sheet(`<div class="stack" style="--g:14px"><h2 class="modal-h">${esc(L(`${ac.name} (${ac.id}) cannot be deleted yet`, `${ac.name} (${ac.id}) ಅವರನ್ನು ಈಗ ಅಳಿಸಲಾಗದು`))}</h2>
+        ${P.banner('err', `<b>${L(`Refused: order #${an} is still open`, `ತಿರಸ್ಕರಿಸಲಾಗಿದೆ: ಆರ್ಡರ್ #${an} ಇನ್ನೂ ತೆರೆದಿದೆ`)}</b><br>${L('Delete the account after the order is delivered or cancelled. Nothing was deleted.', 'ಆರ್ಡರ್ ತಲುಪಿದ ಅಥವಾ ರದ್ದಾದ ನಂತರ ಖಾತೆ ಅಳಿಸಿ. ಏನನ್ನೂ ಅಳಿಸಲಾಗಿಲ್ಲ.')}`, { tc: 'TC-707', icon: 'shield-x' })}
+        <div class="row wrap" style="--g:8px;justify-content:flex-end">${P.btn(L(`Open order #${an}`, `ಆರ್ಡರ್ #${an} ತೆರೆಯಿರಿ`), { kind: 'secondary', href: ctx.href('admin/order', { no: an }) })}${P.btn(L('Close', 'ಮುಚ್ಚಿ'), { attrs: 'data-to-state="normal"' })}</div></div>`); }
       return page(ctx, { ...base, body: `${top}${search}${tbl(ctx, cols, rows)}`, overlay });
     },
     mount(root) {

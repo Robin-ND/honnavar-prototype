@@ -542,6 +542,8 @@
             C.proof('TC-074', L('Keep recording past 30 seconds in the app', 'ಆ್ಯಪ್‌ನಲ್ಲಿ 30 ಸೆಕೆಂಡ್ ಮೀರಿ ರೆಕಾರ್ಡ್ ಮಾಡುವುದು'), L('Recording stops at 30 seconds', 'ರೆಕಾರ್ಡಿಂಗ್ 30 ಸೆಕೆಂಡ್‌ನಲ್ಲಿ ನಿಲ್ಲುತ್ತದೆ'), 'info'),
           ]));
       }
+      const liveRate = !!ctx.q.fs, fs = +ctx.q.fs || 4, dsr = +ctx.q.ds || 5;
+      if (s === 'done' && liveRate) return wrap(P.ui.success({ title: L('Thank you! Rating saved', 'ಧನ್ಯವಾದ! ರೇಟಿಂಗ್ ಉಳಿಸಲಾಗಿದೆ'), body: `${C.starsRow(fs)}<br>${esc(L(`Food ${fs} stars, delivery ${dsr} stars. ${C.kName(o)} and our team can see it.`, `ಊಟ ${fs} ನಕ್ಷತ್ರ, ಡೆಲಿವರಿ ${dsr} ನಕ್ಷತ್ರ. ${C.kName(o)} ಮತ್ತು ನಮ್ಮ ತಂಡ ಇದನ್ನು ನೋಡಬಹುದು.`))}${ctx.q.rn ? `<br><i>“${esc(ctx.q.rn)}”</i>` : ''}`, action: P.btn(L('Back to order', 'ಆರ್ಡರ್‌ಗೆ ಹಿಂತಿರುಗಿ'), { href: back, kind: 'secondary' }) }));
       if (s === 'done') return wrap(P.ui.success({ title: L('Thank you! Rating saved', 'ಧನ್ಯವಾದ! ರೇಟಿಂಗ್ ಉಳಿಸಲಾಗಿದೆ'), body: `${C.starsRow(4)}<br>${L(`Food 4 stars, delivery 5 stars. ${C.kName(o)} and our team can see it.`, `ಊಟ 4 ನಕ್ಷತ್ರ, ಡೆಲಿವರಿ 5 ನಕ್ಷತ್ರ. ${C.kName(o)} ಮತ್ತು ನಮ್ಮ ತಂಡ ಇದನ್ನು ನೋಡಬಹುದು.`)}`, tc: ['TC-069', 'TC-440'], action: P.btn(L('Back to order', 'ಆರ್ಡರ್‌ಗೆ ಹಿಂತಿರುಗಿ'), { href: back, kind: 'secondary' }) })
         + C.proofs(L('Also accepted', 'ಇವೂ ಸ್ವೀಕೃತ'), [
           C.proof('TC-450', L('Order 1013 (CUS-013): 4 and 4 stars, no note', 'ಆರ್ಡರ್ 1013 (CUS-013): 4 ಮತ್ತು 4 ನಕ್ಷತ್ರ, ಟಿಪ್ಪಣಿ ಇಲ್ಲ'), L('Accepted: stars alone are enough', 'ಸ್ವೀಕೃತ: ನಕ್ಷತ್ರ ಮಾತ್ರ ಸಾಕು')),
@@ -568,7 +570,7 @@
         g.classList.remove('invalid');
       }));
       C.wireVoice(f);
-      P.validate(f, () => P.setQ({ state: 'done' }));
+      P.validate(f, (d) => P.setQ({ state: 'done', no: ctx.q.no || '', fs: d.food, ds: d.delivery, rn: (d.note || '').trim() }));
     },
   });
 })();
@@ -598,14 +600,20 @@
       const wrap = (body) => C.page(ctx, { title: L('Help with an order', 'ಆರ್ಡರ್‌ಗೆ ಸಹಾಯ'), sub: L(`Order #${o.no}`, `ಆರ್ಡರ್ #${o.no}`), back, tab: 'orders', body: `<div class="stack" style="--g:14px;max-width:640px;width:100%;margin:0 auto">${body}</div>` });
       if (s === 'other') return wrap(P.ui.denied({ title: L('You can get help only on your own orders', 'ನಿಮ್ಮ ಆರ್ಡರ್‌ಗಳಿಗೆ ಮಾತ್ರ ಸಹಾಯ ಪಡೆಯಬಹುದು'), body: L('Order #1002 is not on your account. No complaint was made.', 'ಆರ್ಡರ್ #1002 ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಇಲ್ಲ. ಯಾವುದೇ ದೂರು ದಾಖಲಾಗಿಲ್ಲ.'), tc: 'TC-683', action: P.btn(L('My orders', 'ನನ್ನ ಆರ್ಡರ್‌ಗಳು'), { href: ctx.href('customer/orders'), icon: 'receipt-text' }) }) + C.asWho(C.ME));
       const support = (tc) => `<div class="card co-krow"${P.tcAttr(tc)}><span class="avatar">${ic('headset')}</span><div class="grow"><b>${L('Honnavar Food support', 'ಹೊನ್ನಾವರ ಫುಡ್ ಸಹಾಯವಾಣಿ')}</b><small>${L('Every day, 8 am to 11 pm', 'ಪ್ರತಿದಿನ, ಬೆಳಿಗ್ಗೆ 8 ರಿಂದ ರಾತ್ರಿ 11')} · ${C.SUPPORT}</small></div>${P.btn(L('Call support', 'ಸಹಾಯವಾಣಿಗೆ ಕರೆ ಮಾಡಿ'), { kind: 'sea', icon: 'phone', href: 'tel:' + C.SUPPORT, cls: 'co-call' })}</div>`;
-      const items = `<div class="card"><div class="list"><a class="co-rl" href="${ctx.href('customer/help', { no: o.no, state: 'missing' })}">${ic('package-x')}<span class="grow">${L('An item is missing', 'ಒಂದು ಪದಾರ್ಥ ಬಂದಿಲ್ಲ')}</span>${ic('chevron-right')}</a><a class="co-rl" href="${ctx.href('customer/help', { no: o.no, state: 'missing' })}">${ic('repeat')}<span class="grow">${L('Wrong item came', 'ತಪ್ಪು ಪದಾರ್ಥ ಬಂದಿದೆ')}</span>${ic('chevron-right')}</a></div></div>`;
+      const items = `<div class="card"><div class="list"><a class="co-rl" href="${ctx.href('customer/help', { no: o.no, state: 'missing' })}">${ic('package-x')}<span class="grow">${L('An item is missing', 'ಒಂದು ಪದಾರ್ಥ ಬಂದಿಲ್ಲ')}</span>${ic('chevron-right')}</a><a class="co-rl" href="${ctx.href('customer/help', { no: o.no, state: 'missing', kind: 'wrong' })}">${ic('repeat')}<span class="grow">${L('Wrong item came', 'ತಪ್ಪು ಪದಾರ್ಥ ಬಂದಿದೆ')}</span>${ic('chevron-right')}</a></div></div>`;
       if (s === 'sending') return wrap(C.mini(o) + P.btn(L('Sending…', 'ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ…'), { block: true, lg: true, disabled: true, icon: 'loader-circle' }));
+      const liveHelp = ctx.q.hi != null && ctx.q.hi !== '';
+      if (s === 'reported' && liveHelp) {
+        const its = ctx.q.hi.split('.').map((i) => o.items[+i]).filter(Boolean).map((it) => `${it.qty} × ${C.itemName(o, it)}`).join(', ');
+        const wrong = ctx.q.hk === 'wrong';
+        return wrap(P.ui.success({ title: L('Complaint sent to our team', 'ದೂರು ನಮ್ಮ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ'), body: esc(L(`Order #${o.no}: ${its} ${wrong ? 'came wrong' : 'missing'}.${ctx.q.hd ? ` Your note: “${ctx.q.hd}”.` : ''} The operator sees it now and will call you within 30 minutes. Refunds are decided by the operator.`, `ಆರ್ಡರ್ #${o.no}: ${its} ${wrong ? 'ತಪ್ಪಾಗಿ ಬಂದಿದೆ' : 'ಬಂದಿಲ್ಲ'}.${ctx.q.hd ? ` ನಿಮ್ಮ ಟಿಪ್ಪಣಿ: “${ctx.q.hd}”.` : ''} ಆಪರೇಟರ್ ಈಗ ನೋಡುತ್ತಾರೆ ಮತ್ತು 30 ನಿಮಿಷದೊಳಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ. ಮರುಪಾವತಿಯನ್ನು ಆಪರೇಟರ್ ನಿರ್ಧರಿಸುತ್ತಾರೆ.`)), action: P.btn(L('Back to order', 'ಆರ್ಡರ್‌ಗೆ ಹಿಂತಿರುಗಿ'), { href: back, kind: 'secondary' }) }));
+      }
       if (s === 'reported') return wrap(P.ui.success({ title: L('Complaint sent to our team', 'ದೂರು ನಮ್ಮ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಲಾಗಿದೆ'), body: L(`Order #${o.no}: 1 × Prawns Ghee Roast missing. The operator sees it now and will call you within 30 minutes. Refunds are decided by the operator.`, `ಆರ್ಡರ್ #${o.no}: 1 × ಪ್ರಾನ್ಸ್ ಘೀ ರೋಸ್ಟ್ ಬಂದಿಲ್ಲ. ಆಪರೇಟರ್ ಈಗ ನೋಡುತ್ತಾರೆ ಮತ್ತು 30 ನಿಮಿಷದೊಳಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ. ಮರುಪಾವತಿಯನ್ನು ಆಪರೇಟರ್ ನಿರ್ಧರಿಸುತ್ತಾರೆ.`), tc: 'TC-079', action: P.btn(L('Back to order', 'ಆರ್ಡರ್‌ಗೆ ಹಿಂತಿರುಗಿ'), { href: back, kind: 'secondary' }) }));
       if (s === 'missing' || s === 'missing-invalid' || s === 'error') {
         const bad = s === 'missing-invalid';
         const list = o.items.map((it, i) => `<label class="check"><input type="checkbox" name="item" value="${i}"${s === 'error' && i === 0 ? ' checked' : ''}${i === 0 ? ` id="f-item"` : ''}><span>${P.vmark(it.veg)} ${it.qty} × ${esc(C.itemName(o, it))}</span></label>`).join('');
         const formHtml = `<form data-validate="manual" data-help-form class="stack ${bad ? 'tried' : ''}" style="--g:14px">${bad ? P.errSummary().replace('err-summary"', 'err-summary show"') : P.errSummary()}${C.mini(o)}
-          <div class="field"><span class="flabel" style="font-size:14.5px;font-weight:680">${L('What went wrong?', 'ಏನು ತಪ್ಪಾಯಿತು?')} <span class="req">*</span></span><div class="co-seg"><label><input class="sr-only" type="radio" name="kind" value="missing" checked>${ic('package-x')}${L('Missing', 'ಬಂದಿಲ್ಲ')}</label><label><input class="sr-only" type="radio" name="kind" value="wrong">${ic('repeat')}${L('Wrong item', 'ತಪ್ಪು ಪದಾರ್ಥ')}</label></div></div>
+          <div class="field"><span class="flabel" style="font-size:14.5px;font-weight:680">${L('What went wrong?', 'ಏನು ತಪ್ಪಾಯಿತು?')} <span class="req">*</span></span><div class="co-seg"><label><input class="sr-only" type="radio" name="kind" value="missing"${ctx.q.kind === 'wrong' ? '' : ' checked'}>${ic('package-x')}${L('Missing', 'ಬಂದಿಲ್ಲ')}</label><label><input class="sr-only" type="radio" name="kind" value="wrong"${ctx.q.kind === 'wrong' ? ' checked' : ''}>${ic('repeat')}${L('Wrong item', 'ತಪ್ಪು ಪದಾರ್ಥ')}</label></div></div>
           <div class="field${bad ? ' invalid' : ''}"><span class="flabel" style="font-size:14.5px;font-weight:680">${L('Which items?', 'ಯಾವ ಪದಾರ್ಥಗಳು?')} <span class="req">*</span></span><div class="card flat" style="padding:4px 12px">${list}</div><span class="err-msg" role="alert">${ic('circle-alert')}<span>${bad ? L('Choose the items that were missing or wrong', 'ಬಾರದ ಅಥವಾ ತಪ್ಪಾದ ಪದಾರ್ಥಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ') : ''}</span></span></div>
           ${P.field({ name: 'detail', label: L('Anything else?', 'ಬೇರೆ ಏನಾದರೂ?'), type: 'textarea', rows: 2, maxlength: 300, hint: L('Up to 300 characters', '300 ಅಕ್ಷರಗಳವರೆಗೆ') })}
           ${P.btn(L('Send to our team', 'ನಮ್ಮ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಿ'), { type: 'submit', block: true, lg: true, icon: 'send' })}</form>`;
@@ -622,7 +630,7 @@
       const f = root.querySelector('[data-help-form]'); if (!f) return;
             const set = () => { const msg = f.querySelector('input[name=item]:checked') ? '' : L('Choose the items that were missing or wrong', 'ಬಾರದ ಅಥವಾ ತಪ್ಪಾದ ಪದಾರ್ಥಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ'); f.querySelectorAll('input[name=item]').forEach((x) => x.setCustomValidity(msg)); };
       f.addEventListener('change', set); set();
-      P.validate(f, () => P.setQ({ state: 'reported' }));
+      P.validate(f, () => P.setQ({ state: 'reported', hk: f.querySelector('input[name=kind]:checked')?.value || 'missing', hi: [...f.querySelectorAll('input[name=item]:checked')].map((x) => x.value).join('.'), hd: (f.querySelector('[name=detail]')?.value || '').trim() }));
     },
   });
 })();
@@ -842,7 +850,9 @@
       if (s === 'loading') return wrap(P.ui.loading('list', 3));
       if (s === 'error') return wrap(P.ui.error({ title: L('Could not load your addresses', 'ನಿಮ್ಮ ವಿಳಾಸಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ') }));
       if (s === 'empty') return wrap(P.ui.empty({ icon: 'map-pin', title: L('No saved addresses', 'ಉಳಿಸಿದ ವಿಳಾಸಗಳಿಲ್ಲ'), body: L('Add your home with a landmark and a map pin so riders find you easily.', 'ರೈಡರ್‌ಗಳು ಸುಲಭವಾಗಿ ಹುಡುಕಲು ಹೆಗ್ಗುರುತು ಮತ್ತು ನಕ್ಷೆ ಪಿನ್‌ನೊಂದಿಗೆ ಮನೆ ವಿಳಾಸ ಸೇರಿಸಿ.'), action: P.btn(L('Add address', 'ವಿಳಾಸ ಸೇರಿಸಿ'), { icon: 'plus', lg: true, href: ctx.href('customer/address-edit') }) }));
-      const count = `<div class="row between"><span class="small muted">${L(`${mine.length} of 10 saved`, `10 ರಲ್ಲಿ ${mine.length} ಉಳಿಸಲಾಗಿದೆ`)}</span></div>`;
+      const count0 = () => `<div class="row between"><span class="small muted">${L(`${mine.length} of 10 saved`, `10 ರಲ್ಲಿ ${mine.length} ಉಳಿಸಲಾಗಿದೆ`)}</span></div>`;
+      let count = count0();
+      if (pick && !mine.length) return wrap(P.ui.empty({ icon: 'map-pin', title: L('No saved addresses yet', 'ಇನ್ನೂ ಉಳಿಸಿದ ವಿಳಾಸಗಳಿಲ್ಲ'), body: L('Add the address for this order: a landmark and a map pin help the rider find you.', 'ಈ ಆರ್ಡರ್‌ಗೆ ವಿಳಾಸ ಸೇರಿಸಿ: ಹೆಗ್ಗುರುತು ಮತ್ತು ನಕ್ಷೆ ಪಿನ್ ರೈಡರ್‌ಗೆ ನಿಮ್ಮನ್ನು ಹುಡುಕಲು ಸಹಾಯ ಮಾಡುತ್ತವೆ.'), action: P.btn(L('Add address', 'ವಿಳಾಸ ಸೇರಿಸಿ'), { icon: 'plus', lg: true, href: ctx.href('customer/address-edit', { pick: 1 }) }) }));
       if (pick) return wrap(`<p class="muted">${L('Choose where this order goes', 'ಈ ಆರ್ಡರ್ ಎಲ್ಲಿಗೆ ಹೋಗಬೇಕು ಆಯ್ಕೆಮಾಡಿ')}</p>` + mine.map((a, i) => `<a href="${ctx.href('customer/checkout', { adr: a.id })}" style="color:inherit">${addrItem(ctx, a, { pick: true, checked: i === 0 })}</a>`).join('') + add + P.btn(L('Deliver here', 'ಇಲ್ಲಿಗೆ ತಲುಪಿಸಿ'), { lg: true, block: true, icon: 'check', href: ctx.href('customer/checkout', { adr: mine[0].id }) }));
       if (s === 'every') {
         const rows = D.addresses.filter((a) => a.id !== 'ADR-001');
@@ -856,12 +866,17 @@
           + P.btn(L('Add new address', 'ಹೊಸ ವಿಳಾಸ ಸೇರಿಸಿ'), { kind: 'tonal', icon: 'plus', block: true, disabled: true }));
       }
       if (s === 'saved') {
+        let na = P.store.newAddr;
+        if (!na) { try { na = JSON.parse(sessionStorage.getItem('hp.newAddr') || 'null'); } catch (e) { na = null; } }
+        // A new customer opening this state directly (no address typed yet) sees a sample new address.
+        if (!na && !mine.length) na = { id: 'ADR-NEW', label: 'home', labelName: '', house: 'Flat 4B, Lakshmi Residency', street: '8th Main Road, Koramangala 3rd Block', pin: '560034', landmark: 'Opposite Jyoti Nivas College', note: '', lat: '12.9334', lng: '77.6189' };
+        if (na) { const i = mine.findIndex((x) => x.id === na.id); if (i >= 0) mine.splice(i, 1); mine.unshift(na); count = count0(); }
         const a = mine[0];
         return wrap(P.banner('ok', `<b>${L('Address saved', 'ವಿಳಾಸ ಉಳಿಸಲಾಗಿದೆ')}</b><br>${L('Ready to choose at checkout.', 'ಚೆಕ್‌ಔಟ್‌ನಲ್ಲಿ ಆಯ್ಕೆ ಮಾಡಲು ಸಿದ್ಧ.')}`, { tc: 'TC-090' }) + addrItem(ctx, a, { badge: `<span class="tag ok">${L('Saved just now', 'ಈಗ ಉಳಿಸಲಾಗಿದೆ')}</span>` })
-          + `<div class="card co-card"${P.tcAttr('TC-090')}><h3>${L('What the rider sees', 'ರೈಡರ್ ಏನು ನೋಡುತ್ತಾರೆ')}</h3><dl class="kv"><dt>${L('House', 'ಮನೆ')}</dt><dd>${esc(a.house)}</dd><dt>${L('Landmark', 'ಹೆಗ್ಗುರುತು')}</dt><dd>${esc(a.landmark)}</dd><dt>${L('PIN code', 'ಪಿನ್ ಕೋಡ್')}</dt><dd>${esc(a.pin)}</dd><dt>${L('Map pin', 'ನಕ್ಷೆ ಪಿನ್')}</dt><dd>${esc(a.lat)}, ${esc(a.lng)}</dd><dt>${L('Note', 'ಟಿಪ್ಪಣಿ')}</dt><dd>${esc(a.note)}</dd></dl><div class="mt-2">${C.voiceBox('recorded', { label: L('Voice note', 'ಧ್ವನಿ ಸಂದೇಶ') })}</div></div>`
+          + `<div class="card co-card"${P.tcAttr('TC-090')}><h3>${L('What the rider sees', 'ರೈಡರ್ ಏನು ನೋಡುತ್ತಾರೆ')}</h3><dl class="kv"><dt>${L('House', 'ಮನೆ')}</dt><dd>${esc(a.house)}</dd><dt>${L('Landmark', 'ಹೆಗ್ಗುರುತು')}</dt><dd>${esc(a.landmark)}</dd><dt>${L('PIN code', 'ಪಿನ್ ಕೋಡ್')}</dt><dd>${esc(a.pin)}</dd><dt>${L('Map pin', 'ನಕ್ಷೆ ಪಿನ್')}</dt><dd>${esc(a.lat)}, ${esc(a.lng)}</dd><dt>${L('Note', 'ಟಿಪ್ಪಣಿ')}</dt><dd>${esc(a.note || '-')}</dd></dl>${na ? '' : `<div class="mt-2">${C.voiceBox('recorded', { label: L('Voice note', 'ಧ್ವನಿ ಸಂದೇಶ') })}</div>`}</div>`
           + count + mine.slice(1).map((x) => addrItem(ctx, x)).join('') + P.btn(L('Use at checkout', 'ಚೆಕ್‌ಔಟ್‌ನಲ್ಲಿ ಬಳಸಿ'), { lg: true, block: true, icon: 'shopping-bag', href: ctx.href('customer/checkout', { adr: a.id }) }));
       }
-      if (s === 'deleted') return wrap(P.banner('ok', `<b>${L('Work address deleted', 'ಕೆಲಸದ ವಿಳಾಸ ಅಳಿಸಲಾಗಿದೆ')}</b><br>${L('House 33, Ganesh Nilaya is gone from your list. Past orders delivered there still show the address.', 'ಹೌಸ್ 33, ಗಣೇಶ ನಿಲಯ ನಿಮ್ಮ ಪಟ್ಟಿಯಿಂದ ತೆಗೆಯಲಾಗಿದೆ. ಅಲ್ಲಿಗೆ ತಲುಪಿದ ಹಿಂದಿನ ಆರ್ಡರ್‌ಗಳು ಈ ವಿಳಾಸವನ್ನು ತೋರಿಸುತ್ತವೆ.')}`, { tc: 'TC-478', icon: 'trash' }) + `<div class="small muted">${L('1 of 10 saved', '10 ರಲ್ಲಿ 1 ಉಳಿಸಲಾಗಿದೆ')}</div>` + addrItem(ctx, mine[0]) + add);
+      if (s === 'deleted') return wrap(P.banner('ok', `<b>${L('Work address deleted', 'ಕೆಲಸದ ವಿಳಾಸ ಅಳಿಸಲಾಗಿದೆ')}</b><br>${L('House 33, Ganesh Nilaya is gone from your list. Past orders delivered there still show the address.', 'ಹೌಸ್ 33, ಗಣೇಶ ನಿಲಯ ನಿಮ್ಮ ಪಟ್ಟಿಯಿಂದ ತೆಗೆಯಲಾಗಿದೆ. ಅಲ್ಲಿಗೆ ತಲುಪಿದ ಹಿಂದಿನ ಆರ್ಡರ್‌ಗಳು ಈ ವಿಳಾಸವನ್ನು ತೋರಿಸುತ್ತವೆ.')}`, { tc: 'TC-478', icon: 'trash' }) + (mine.length ? `<div class="small muted">${L('1 of 10 saved', '10 ರಲ್ಲಿ 1 ಉಳಿಸಲಾಗಿದೆ')}</div>` + addrItem(ctx, mine[0]) : `<div class="small muted">${L('0 of 10 saved', '10 ರಲ್ಲಿ 0 ಉಳಿಸಲಾಗಿದೆ')}</div>`) + add);
       const body = count + mine.map((a) => addrItem(ctx, a)).join('') + add;
       if (s === 'confirm-delete') return wrap(body, P.ui.sheet(`<div class="stack" style="--g:12px"><h2 class="modal-h">${L('Delete the Work address?', 'ಕೆಲಸದ ವಿಳಾಸ ಅಳಿಸಬೇಕೆ?')}</h2><p class="muted">${L('House 33, Ganesh Nilaya, Ejipura Main Road. Orders already placed keep their own copy of the address.', 'ಹೌಸ್ 33, ಗಣೇಶ ನಿಲಯ, ಈಜಿಪುರ ಮುಖ್ಯ ರಸ್ತೆ. ಈಗಾಗಲೇ ಮಾಡಿದ ಆರ್ಡರ್‌ಗಳು ವಿಳಾಸದ ಸ್ವಂತ ಪ್ರತಿ ಉಳಿಸಿಕೊಳ್ಳುತ್ತವೆ.')}</p>${P.btn(L('Delete address', 'ವಿಳಾಸ ಅಳಿಸಿ'), { kind: 'danger', block: true, lg: true, icon: 'trash', attrs: 'data-to-state="deleted"' })}${P.btn(L('Keep it', 'ಇರಲಿ'), { kind: 'secondary', block: true, attrs: 'data-to-state="normal"' })}</div>`));
       return wrap(body);
@@ -1007,7 +1022,12 @@
       const syncPin = () => { const v = pin.value.trim(); pin.setCustomValidity(/^\d{6}$/.test(v) && !(+v >= 560001 && +v <= 560299) ? L('Unknown PIN code: Bengaluru PIN codes run from 560001 to 560299', 'ಗೊತ್ತಿಲ್ಲದ ಪಿನ್ ಕೋಡ್: ಬೆಂಗಳೂರು ಪಿನ್ ಕೋಡ್‌ಗಳು 560001 ರಿಂದ 560299') : ''); };
       if (pin) { pin.addEventListener('input', syncPin); syncPin(); }
       C.wireVoice(f);
-      P.validate(f, () => { location.hash = f.dataset.next; });
+      P.validate(f, (d) => {
+        const at = String(d.at || '').split(',').map((x) => x.trim());
+        P.store.newAddr = { id: ctx.q.id || 'ADR-NEW', label: d.label || 'home', labelName: d.label === 'other' ? (d.other || '').trim() : '', house: (d.house || '').trim(), street: (d.street || '').trim(), pin: (d.pin || '').trim(), landmark: (d.landmark || '').trim(), note: (d.note || '').trim(), lat: at[0] || '', lng: at[1] || '', customer: C.ME.id };
+        try { sessionStorage.setItem('hp.newAddr', JSON.stringify(P.store.newAddr)); } catch (e) { /* storage blocked */ }
+        location.hash = f.dataset.next;
+      });
     },
   });
 })();
