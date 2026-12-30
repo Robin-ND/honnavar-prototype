@@ -119,6 +119,9 @@
   const mins = (n) => L(`${n} min`, `${n} ನಿಮಿಷ`);
   const EL = { 1015: 3, 1016: 5, 1017: 1, 1018: 10, 1020: 4, 1022: 12, 1024: 6, 1026: 8, 1019: 15, 1021: 9, 1023: 18, 1025: 6, 1027: 48, 1028: 14, 1029: 21 };
   const ACTIVE = ['accepted', 'preparing', 'ready', 'picked_up'];
+  const opName = () => (P.person('admin') || {}).name || 'Operations Admin';
+  const MON = [['Jan', 'ಜನ'], ['Feb', 'ಫೆಬ್ರ'], ['Mar', 'ಮಾರ್ಚ್'], ['Apr', 'ಏಪ್ರಿ'], ['May', 'ಮೇ'], ['Jun', 'ಜೂನ್'], ['Jul', 'ಜುಲೈ'], ['Aug', 'ಆಗ'], ['Sep', 'ಸೆಪ್ಟೆಂ'], ['Oct', 'ಅಕ್ಟೋ'], ['Nov', 'ನವೆಂ'], ['Dec', 'ಡಿಸೆಂ']];
+  const dmy = (iso) => { const [y, m, d] = String(iso || '').split('-'); return y && MON[+m - 1] && d ? `${+d} ${L(...MON[+m - 1])} ${y}` : String(iso || ''); };
   const busy = {}; D.orders.filter((o) => ACTIVE.includes(o.status) && o.rider).forEach((o) => { busy[o.rider] = (busy[o.rider] || 0) + 1; });
   const OFFLINE = ['RDR-009'];
   const DIST = { 'RDR-001': 0.8, 'RDR-002': 1.4, 'RDR-003': 0.6, 'RDR-004': 2.6, 'RDR-005': 3.1, 'RDR-006': 1.9, 'RDR-007': 2.1, 'RDR-008': 2.4, 'RDR-009': 1.1 };
@@ -253,14 +256,15 @@
       if (s === 'denied') return page(ctx, { ...base, noTabs: true, body: P.ui.denied({ title: L('Operator access only', 'ಆಪರೇಟರ್‌ಗೆ ಮಾತ್ರ'), body: L("Signed in as Ganesh (9000000301), a Nagvekar's Restaurant login. Restaurant logins cannot change order status or assign riders: the change to #1019 was refused and logged.", 'ಗಣೇಶ್ (9000000301), ನಾಗ್ವೇಕರ್ಸ್ ರೆಸ್ಟೋರೆಂಟ್ ಲಾಗಿನ್ ಆಗಿ ಸೈನ್ ಇನ್. ರೆಸ್ಟೋರೆಂಟ್ ಲಾಗಿನ್ ಆರ್ಡರ್ ಸ್ಥಿತಿ ಬದಲಿಸಲು ಅಥವಾ ರೈಡರ್ ನಿಯೋಜಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ: #1019 ಬದಲಾವಣೆ ತಿರಸ್ಕೃತವಾಗಿದೆ ಮತ್ತು ದಾಖಲಿಸಲಾಗಿದೆ.'), tc: 'TC-208', action: P.btn(L('Sign in as operator', 'ಆಪರೇಟರ್ ಆಗಿ ಸೈನ್ ಇನ್'), { href: ctx.href('admin/login'), icon: 'log-in' }) }) });
       if (s === 'empty') return page(ctx, { ...base, body: P.ui.empty({ icon: 'layout-dashboard', title: L('No orders right now', 'ಈಗ ಯಾವುದೇ ಆರ್ಡರ್ ಇಲ್ಲ'), body: L('New orders appear here the moment they are placed. Someone phoning in? Take the order for them.', 'ಹೊಸ ಆರ್ಡರ್‌ಗಳು ಬಂದ ತಕ್ಷಣ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ. ಯಾರಾದರೂ ಫೋನ್ ಮಾಡಿದ್ದಾರೆಯೇ? ಅವರಿಗಾಗಿ ಆರ್ಡರ್ ತೆಗೆದುಕೊಳ್ಳಿ.'), action: P.btn(L('Take a phone order', 'ಫೋನ್ ಆರ್ಡರ್ ತೆಗೆದುಕೊಳ್ಳಿ'), { href: ctx.href('admin/phone-order'), icon: 'phone-call' }) }) });
       const active = D.orders.filter((o) => o.status === 'placed' || ACTIVE.includes(o.status)).length;
-      const head = `<div class="adm-head"><div class="grow stack" style="--g:6px"><div class="row wrap" style="--g:6px">${P.tag(L(`${active} active`, `${active} ಸಕ್ರಿಯ`), '', 'activity')}${P.tag(L('5 need a rider', '5ಕ್ಕೆ ರೈಡರ್ ಬೇಕು'), 'warn', 'user-round-search')}${P.tag(L('2 alerts', '2 ಎಚ್ಚರಿಕೆ'), 'bad', 'bell-ring')}</div><p class="small muted"${P.tcAttr(s === 'normal' ? 'TC-671' : null)}>${L('Operator view: orders from every restaurant and customer (all 36 orders are open to you).', 'ಆಪರೇಟರ್ ನೋಟ: ಎಲ್ಲ ರೆಸ್ಟೋರೆಂಟ್ ಮತ್ತು ಗ್ರಾಹಕರ ಆರ್ಡರ್‌ಗಳು (ಎಲ್ಲ 36 ಆರ್ಡರ್‌ಗಳು ನಿಮಗೆ ತೆರೆದಿವೆ).')}</p></div>${findForm(ctx)}</div>`;
+      const head = `<div class="adm-head"><div class="grow stack" style="--g:6px"><div class="row wrap" style="--g:6px">${P.tag(L(`${active} active`, `${active} ಸಕ್ರಿಯ`), '', 'activity')}${P.tag(L('__NEED__ need a rider', '__NEED__ಕ್ಕೆ ರೈಡರ್ ಬೇಕು'), 'warn', 'user-round-search')}${P.tag(L('2 alerts', '2 ಎಚ್ಚರಿಕೆ'), 'bad', 'bell-ring')}</div><p class="small muted"${P.tcAttr(s === 'normal' ? 'TC-671' : null)}>${L(`Operator view: orders from every restaurant and customer (all ${D.orders.length} orders are open to you).`, `ಆಪರೇಟರ್ ನೋಟ: ಎಲ್ಲ ರೆಸ್ಟೋರೆಂಟ್ ಮತ್ತು ಗ್ರಾಹಕರ ಆರ್ಡರ್‌ಗಳು (ಎಲ್ಲ ${D.orders.length} ಆರ್ಡರ್‌ಗಳು ನಿಮಗೆ ತೆರೆದಿವೆ).`)}</p></div>${findForm(ctx)}</div>`;
       let extra = [], top = '', over = {}, flash = null, overlay = '';
       if (s === 'alerts') extra = [
         alertCard('warn', 'store', `<b>#1015 · ${esc(kName('babas-cafe'))}</b><div class="small">${L('Placed at 22:29, just before closing; the restaurant is not answering. Call it, or cancel the order with a reason.', 'ಮುಚ್ಚುವ ಸ್ವಲ್ಪ ಮುಂಚೆ 22:29 ಕ್ಕೆ ಆರ್ಡರ್; ರೆಸ್ಟೋರೆಂಟ್ ಉತ್ತರಿಸುತ್ತಿಲ್ಲ. ಕರೆ ಮಾಡಿ, ಅಥವಾ ಕಾರಣದೊಂದಿಗೆ ಆರ್ಡರ್ ರದ್ದುಮಾಡಿ.')}</div>`, `${P.btn(L('Call restaurant', 'ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಕರೆ'), { kind: 'sea', icon: 'phone', href: 'tel:9000001006' })}${P.btn(L('Cancel with reason', 'ಕಾರಣದೊಂದಿಗೆ ರದ್ದುಮಾಡಿ'), { kind: 'secondary', href: ctx.href('admin/order', { no: 1015, state: 'closing' }) })}`, 'TC-211'),
         alertCard('ok', 'circle-check', `<b>#1019 · ${esc(kName('nagvekars'))}</b><div class="small">${L('Accepted at minute 4, so no alert was raised at minute 5.', '4ನೇ ನಿಮಿಷದಲ್ಲಿ ಒಪ್ಪಿಕೊಂಡಿದೆ, ಆದ್ದರಿಂದ 5ನೇ ನಿಮಿಷದಲ್ಲಿ ಎಚ್ಚರಿಕೆ ಇಲ್ಲ.')}</div>`, '', 'TC-209')];
       if (s === 'assigned') { const no = +(ctx.q.no || 1018), r = ctx.q.r || SUGGEST; over[no] = { rider: r }; flash = no; top = P.banner('ok', `<b>${L(`${rName(r)} assigned to #${no}`, `#${no} ಗೆ ${rName(r)} ನಿಯೋಜಿತ`)}</b><br>${L('The rider was alerted in the Rider app and by SMS. The card moved to Rider assigned.', 'ರೈಡರ್ ಆ್ಯಪ್ ಮತ್ತು SMS ಮೂಲಕ ರೈಡರ್‌ಗೆ ತಿಳಿಸಲಾಗಿದೆ. ಕಾರ್ಡ್ “ರೈಡರ್ ನಿಯೋಜಿತ” ಕ್ಕೆ ಸರಿದಿದೆ.')}`, { tc: 'TC-191' }); }
       if (s === 'race') { over[1024] = { rider: 'RDR-004' }; flash = 1024; top = P.banner('warn', `<b>${L('#1024 was assigned by another operator at the same second', '#1024 ಅನ್ನು ಅದೇ ಸೆಕೆಂಡಿನಲ್ಲಿ ಇನ್ನೊಬ್ಬ ಆಪರೇಟರ್ ನಿಯೋಜಿಸಿದ್ದಾರೆ')}</b><br>${L('One assignment wins: Manjunath Harikantra (13:50:00). Your choice, Suresh Gouda, was not saved. Reassign if needed.', 'ಒಂದೇ ನಿಯೋಜನೆ ಉಳಿಯುತ್ತದೆ: ಮಂಜುನಾಥ್ ಹರಿಕಂತ್ರ (13:50:00). ನಿಮ್ಮ ಆಯ್ಕೆ ಸುರೇಶ್ ಗೌಡ ಉಳಿಸಲಾಗಿಲ್ಲ. ಬೇಕಿದ್ದರೆ ಮರುನಿಯೋಜಿಸಿ.')}`, { tc: 'TC-633', icon: 'users' }); }
-      const body = `${top}${head}${boardAlerts(ctx, extra)}${board(ctx, over, flash)}`;
+      const need = D.orders.filter((o) => ['accepted', 'preparing', 'ready'].includes(o.status) && !o.rider && !(over[o.no] && over[o.no].rider)).length;
+      const body = `${top}${head.replace(/__NEED__/g, need)}${boardAlerts(ctx, extra)}${board(ctx, over, flash)}`;
       return page(ctx, { ...base, body, overlay });
     },
     mount(root, ctx) {
@@ -363,7 +367,12 @@
       if (s === 'assigned') { const r = ctx.q.r || SUGGEST; o = { ...o, rider: r }; extraTl.push(['sms', hm(o.placedAt.slice(11), 12), L(`${rName(r)} alerted in the app and by SMS`, `${rName(r)} ಅವರಿಗೆ ಆ್ಯಪ್ ಮತ್ತು SMS ಮೂಲಕ ತಿಳಿಸಲಾಗಿದೆ`)]); top = P.banner('ok', `<b>${L(`${rName(r)} assigned and alerted`, `${rName(r)} ನಿಯೋಜಿತ ಮತ್ತು ತಿಳಿಸಲಾಗಿದೆ`)}</b><br>${L('The rider got the job in the Rider app with an SMS. The customer sees the rider name.', 'ರೈಡರ್ ಆ್ಯಪ್‌ನಲ್ಲಿ SMS ಜೊತೆಗೆ ಕೆಲಸ ಬಂದಿದೆ. ಗ್ರಾಹಕರಿಗೆ ರೈಡರ್ ಹೆಸರು ಕಾಣುತ್ತದೆ.')}`, { tc: 'TC-191' }); }
       if (s === 'reassign') { o = { ...o, rider: 'RDR-004' }; extraTl.push(['rider', '14:20', L('Reassigned from Ravi Naik to Manjunath Harikantra; Ravi told by SMS', 'ರವಿ ನಾಯ್ಕ್ ಅವರಿಂದ ಮಂಜುನಾಥ್ ಹರಿಕಂತ್ರ ಅವರಿಗೆ ಮರುನಿಯೋಜನೆ; ರವಿಗೆ SMS ಮೂಲಕ ತಿಳಿಸಲಾಗಿದೆ')]); top = P.banner('ok', `<b>${L('Moved to Manjunath Harikantra (RDR-004)', 'ಮಂಜುನಾಥ್ ಹರಿಕಂತ್ರ (RDR-004) ಅವರಿಗೆ ಸರಿಸಲಾಗಿದೆ')}</b><br>${L('The previous rider, Ravi Naik, is kept in the history and was told by SMS that the job was taken off him.', 'ಹಿಂದಿನ ರೈಡರ್ ರವಿ ನಾಯ್ಕ್ ಇತಿಹಾಸದಲ್ಲಿ ಉಳಿದಿದ್ದಾರೆ ಮತ್ತು ಕೆಲಸ ತೆಗೆದಿರುವುದನ್ನು SMS ಮೂಲಕ ತಿಳಿಸಲಾಗಿದೆ.')}`, { tc: 'TC-197' }) + P.banner('info', L('If Ravi had accepted the pickup in the same moment, the reassignment would be refused and Ravi would keep the order (to confirm).', 'ಅದೇ ಕ್ಷಣದಲ್ಲಿ ರವಿ ಪಿಕ್ ಅಪ್ ಒಪ್ಪಿಕೊಂಡಿದ್ದರೆ, ಮರುನಿಯೋಜನೆ ತಿರಸ್ಕೃತವಾಗುತ್ತಿತ್ತು ಮತ್ತು ಆರ್ಡರ್ ರವಿ ಬಳಿಯೇ ಇರುತ್ತಿತ್ತು (ದೃಢೀಕರಿಸಬೇಕು).'), { tc: 'TC-634', icon: 'git-compare' }); }
       if (s === 'race') { o = { ...o, rider: 'RDR-004' }; top = P.banner('warn', `<b>${L('Another operator assigned this order at the same second', 'ಇನ್ನೊಬ್ಬ ಆಪರೇಟರ್ ಇದೇ ಸೆಕೆಂಡಿನಲ್ಲಿ ಈ ಆರ್ಡರ್ ನಿಯೋಜಿಸಿದರು')}</b><br>${L('One assignment wins: Manjunath Harikantra at 13:50:00. Your choice (Suresh Gouda) was not saved.', 'ಒಂದೇ ನಿಯೋಜನೆ ಉಳಿಯುತ್ತದೆ: 13:50:00 ಕ್ಕೆ ಮಂಜುನಾಥ್ ಹರಿಕಂತ್ರ. ನಿಮ್ಮ ಆಯ್ಕೆ (ಸುರೇಶ್ ಗೌಡ) ಉಳಿಸಲಾಗಿಲ್ಲ.')}`, { tc: 'TC-633', icon: 'users' }); }
-      if (s === 'status-done') { o = { ...o, status: 'preparing' }; extraTl.push(['note', '19:44', L('Status set to Preparing by Operations Admin. Reason: restaurant confirmed by phone', 'ಆಪರೇಷನ್ಸ್ ಅಡ್ಮಿನ್ “ತಯಾರಾಗುತ್ತಿದೆ” ಎಂದು ಬದಲಿಸಿದರು. ಕಾರಣ: ರೆಸ್ಟೋರೆಂಟ್ ಫೋನ್‌ನಲ್ಲಿ ದೃಢಪಡಿಸಿದೆ')]); top = P.banner('ok', `<b>${L('Status changed to Preparing', 'ಸ್ಥಿತಿ “ತಯಾರಾಗುತ್ತಿದೆ” ಗೆ ಬದಲಾಗಿದೆ')}</b><br>${L('The reason is saved in the history with your name; the customer was told by SMS.', 'ಕಾರಣ ನಿಮ್ಮ ಹೆಸರಿನೊಂದಿಗೆ ಇತಿಹಾಸದಲ್ಲಿ ಉಳಿದಿದೆ; ಗ್ರಾಹಕರಿಗೆ SMS ಹೋಗಿದೆ.')}`); }
+      if (s === 'status-done') {
+        const nst = ctx.q.st || 'preparing', lbl = P.statusLabel(nst), why = ctx.q.why || L('restaurant confirmed by phone', 'ರೆಸ್ಟೋರೆಂಟ್ ಫೋನ್‌ನಲ್ಲಿ ದೃಢಪಡಿಸಿದೆ'), me = opName();
+        o = { ...o, status: nst };
+        extraTl.push(['note', '19:44', L(`Status set to ${lbl} by ${me}. Reason: ${why}`, `${me} “${lbl}” ಎಂದು ಬದಲಿಸಿದರು. ಕಾರಣ: ${why}`)]);
+        top = P.banner('ok', `<b>${esc(L(`Status changed to ${lbl}`, `ಸ್ಥಿತಿ “${lbl}” ಗೆ ಬದಲಾಗಿದೆ`))}</b><br>${esc(L(`Reason saved in the history with your name: “${why}”. The customer was told by SMS.`, `ಕಾರಣ ನಿಮ್ಮ ಹೆಸರಿನೊಂದಿಗೆ ಇತಿಹಾಸದಲ್ಲಿ ಉಳಿದಿದೆ: “${why}”. ಗ್ರಾಹಕರಿಗೆ SMS ಹೋಗಿದೆ.`))}`);
+      }
       if (s === 'closing') top = P.banner('warn', `<b>${L('Placed at 22:29, just before closing; no answer for 5 minutes', 'ಮುಚ್ಚುವ ಮುಂಚೆ 22:29 ಕ್ಕೆ ಆರ್ಡರ್; 5 ನಿಮಿಷದಿಂದ ಉತ್ತರವಿಲ್ಲ')}</b><br>${L('Call the restaurant, or cancel the order with a reason before the 10-minute auto-reject. The customer is told either way.', 'ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಕರೆ ಮಾಡಿ, ಅಥವಾ 10 ನಿಮಿಷದ ತಾನಾಗಿ ತಿರಸ್ಕಾರಕ್ಕೆ ಮುಂಚೆ ಕಾರಣದೊಂದಿಗೆ ರದ್ದುಮಾಡಿ. ಎರಡರಲ್ಲೂ ಗ್ರಾಹಕರಿಗೆ ತಿಳಿಸಲಾಗುತ್ತದೆ.')}<div class="row wrap mt-2" style="--g:8px">${P.btn(L('Call restaurant', 'ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಕರೆ'), { kind: 'sea', icon: 'phone', href: 'tel:' + K(o.kitchen).contacts[0].phone })}</div>`, { tc: 'TC-211', icon: 'store' });
 
       const k = K(o.kitchen), c = cust(o.customer), a = P.address(o.address);
@@ -440,7 +449,7 @@
           st.setCustomValidity(m);
         };
         g.addEventListener('input', setS, true); g.addEventListener('change', setS, true); setS();
-        P.validate(g, () => P.setQ({ state: 'status-done' }));
+        P.validate(g, (d) => P.setQ({ state: 'status-done', st: d.status, why: (d.reason || '').trim() }));
       }
     },
   });
@@ -468,10 +477,17 @@
       const s = ctx.state;
       const base = { title: L('Phone order', 'ಫೋನ್ ಆರ್ಡರ್'), sub: L('Take an order for someone who calls in', 'ಕರೆ ಮಾಡಿದವರಿಗಾಗಿ ಆರ್ಡರ್ ತೆಗೆದುಕೊಳ್ಳಿ'), tab: 'phone' };
       if (s === 'placed') {
-        const c = cust('CUS-001');
-        return page(ctx, { ...base, body: `<div class="card pad">${P.ui.success({ title: L('Order #1037 placed', 'ಆರ್ಡರ್ #1037 ಆಗಿದೆ'), body: L(`For ${c.name} (${c.id}). Nagvekar's Restaurant has been alerted; a rider is assigned as usual. The caller gets SMS updates at 90000 21000.`, `${c.name} (${c.id}) ಅವರಿಗಾಗಿ. ನಾಗ್ವೇಕರ್ಸ್ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ತಿಳಿಸಲಾಗಿದೆ; ಎಂದಿನಂತೆ ರೈಡರ್ ನಿಯೋಜನೆ. ಕರೆ ಮಾಡಿದವರಿಗೆ 90000 21000 ಗೆ SMS ಅಪ್‌ಡೇಟ್‌ಗಳು ಹೋಗುತ್ತವೆ.`), tc: 'TC-212', action: `<div class="row wrap" style="--g:8px;justify-content:center">${P.btn(L('Open the board', 'ಬೋರ್ಡ್ ತೆರೆಯಿರಿ'), { href: ctx.href('admin/board'), icon: 'layout-dashboard' })}${P.btn(L('Take another call', 'ಇನ್ನೊಂದು ಕರೆ'), { kind: 'secondary', icon: 'phone-call', attrs: 'data-to-state="normal"' })}</div>` })}</div>
-          <div class="card flat pad small"${P.tcAttr('TC-217')}>${ic('copy-check', 'i-14')} ${L('Place was pressed twice: only one order (#1037) was created. The second press was ignored.', '“ಆರ್ಡರ್ ಮಾಡಿ” ಎರಡು ಬಾರಿ ಒತ್ತಲಾಗಿದೆ: ಒಂದೇ ಆರ್ಡರ್ (#1037) ಆಗಿದೆ. ಎರಡನೇ ಒತ್ತುವಿಕೆ ನಿರ್ಲಕ್ಷಿಸಲಾಗಿದೆ.')}</div>
-          ${sec(L('SMS sent to the caller', 'ಕರೆ ಮಾಡಿದವರಿಗೆ ಕಳುಹಿಸಿದ SMS'), `<p class="small">“${L("Honnavar Food: order #1037 from Nagvekar's Restaurant is placed. Total Rs 530, pay cash to the rider.", 'ಹೊನ್ನಾವರ ಫುಡ್: ನಾಗ್ವೇಕರ್ಸ್ ರೆಸ್ಟೋರೆಂಟ್‌ನಿಂದ ಆರ್ಡರ್ #1037 ಆಗಿದೆ. ಒಟ್ಟು ₹530, ರೈಡರ್‌ಗೆ ನಗದು ಕೊಡಿ.')}”</p>`, { flat: true })}` });
+        const q = ctx.q, live = !!q.ph, c0 = cust('CUS-001');
+        const ph = q.ph || c0.phone, known = D.customers.find((x) => x.phone === ph);
+        const nm = (q.nm || '').trim() || (known ? known.name : L('New customer', 'ಹೊಸ ಗ್ರಾಹಕ'));
+        const who = known ? `${nm} (${known.id})` : L(`${nm} (new customer account)`, `${nm} (ಹೊಸ ಗ್ರಾಹಕ ಖಾತೆ)`);
+        const kk = K(q.k) || K('nagvekars'), kn = P.nm(kk.name), tot = q.tot ? +q.tot : 530;
+        const no = live ? Math.max(...D.orders.map((o) => o.no)) + 1 : 1037, phTxt = String(ph).replace(/(\d{5})(\d{5})/, '$1 $2');
+        const smsT = { en: `Honnavar Food: order #${no} from ${kk.name.en} is placed. Total Rs ${tot}, pay cash to the rider.`, kn: `ಹೊನ್ನಾವರ ಫುಡ್: ${kk.name.kn || kk.name.en} ಇಂದ ಆರ್ಡರ್ #${no} ಆಗಿದೆ. ಒಟ್ಟು ₹${tot}, ರೈಡರ್‌ಗೆ ನಗದು ಕೊಡಿ.` };
+        const sms = q.sl ? smsT[q.sl] || smsT.kn : L(smsT.en, smsT.kn);
+        return page(ctx, { ...base, body: `<div class="card pad">${P.ui.success({ title: L(`Order #${no} placed`, `ಆರ್ಡರ್ #${no} ಆಗಿದೆ`), body: esc(L(`For ${who}. ${kn} has been alerted; a rider is assigned as usual. The caller gets SMS updates at ${phTxt}.`, `${who} ಅವರಿಗಾಗಿ. ${kn} ಗೆ ತಿಳಿಸಲಾಗಿದೆ; ಎಂದಿನಂತೆ ರೈಡರ್ ನಿಯೋಜನೆ. ಕರೆ ಮಾಡಿದವರಿಗೆ ${phTxt} ಗೆ SMS ಅಪ್‌ಡೇಟ್‌ಗಳು ಹೋಗುತ್ತವೆ.`)), tc: 'TC-212', action: `<div class="row wrap" style="--g:8px;justify-content:center">${P.btn(L('Open the board', 'ಬೋರ್ಡ್ ತೆರೆಯಿರಿ'), { href: ctx.href('admin/board'), icon: 'layout-dashboard' })}${P.btn(L('Take another call', 'ಇನ್ನೊಂದು ಕರೆ'), { kind: 'secondary', icon: 'phone-call', href: ctx.href('admin/phone-order') })}</div>` })}</div>
+          ${live ? '' : `<div class="card flat pad small"${P.tcAttr('TC-217')}>${ic('copy-check', 'i-14')} ${L(`Place was pressed twice: only one order (#${no}) was created. The second press was ignored.`, `“ಆರ್ಡರ್ ಮಾಡಿ” ಎರಡು ಬಾರಿ ಒತ್ತಲಾಗಿದೆ: ಒಂದೇ ಆರ್ಡರ್ (#${no}) ಆಗಿದೆ. ಎರಡನೇ ಒತ್ತುವಿಕೆ ನಿರ್ಲಕ್ಷಿಸಲಾಗಿದೆ.`)}</div>`}
+          ${sec(L('SMS sent to the caller', 'ಕರೆ ಮಾಡಿದವರಿಗೆ ಕಳುಹಿಸಿದ SMS') + (q.sl ? ` · ${q.sl === 'en' ? 'English' : 'ಕನ್ನಡ'}` : ''), `<p class="small">“${esc(sms)}”</p>`, { flat: true })}` });
       }
       if (s === 'error') return page(ctx, { ...base, body: P.ui.error({ title: L('Order not placed', 'ಆರ್ಡರ್ ಆಗಲಿಲ್ಲ'), body: L('No connection to the server. Everything you typed is kept; try again, or note the order and call the restaurant.', 'ಸರ್ವರ್ ಸಂಪರ್ಕವಿಲ್ಲ. ನೀವು ಟೈಪ್ ಮಾಡಿದ್ದೆಲ್ಲ ಉಳಿದಿದೆ; ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಆರ್ಡರ್ ಬರೆದುಕೊಂಡು ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಕರೆ ಮಾಡಿ.'), action: P.btn(L('Try again', 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ'), { icon: 'rotate-cw', attrs: 'data-to-state="filled"' }) }) });
       const inv = s === 'invalid', filled = s === 'filled' || s === 'placing', shared = s === 'shared';
@@ -489,7 +505,7 @@
       const kField = P.field({ name: 'kitchen', type: 'select', label: L('Restaurant', 'ರೆಸ್ಟೋರೆಂಟ್'), required: true, value: v.k, options: kitchens.map((k) => [k.key, P.nm(k.name) + (NOW_CLOSED[k.key] ? ` (${NOW_CLOSED[k.key]})` : '')]), error: inv ? closedMsg(v.k) : '', tc: inv ? 'TC-214' : null, msgs: { required: ['Choose a restaurant', 'ರೆಸ್ಟೋರೆಂಟ್ ಆಯ್ಕೆಮಾಡಿ'] } });
       const itemsErr = inv ? L('Add at least one item', 'ಕನಿಷ್ಠ ಒಂದು ಐಟಂ ಸೇರಿಸಿ') : '';
       const food = sec(L('Restaurant and items', 'ರೆಸ್ಟೋರೆಂಟ್ ಮತ್ತು ಐಟಂಗಳು'), `${kField}<div class="stack" style="--g:0"><div class="eyebrow mb-2">${L('Items (first five on the menu)', 'ಐಟಂಗಳು (ಮೆನುವಿನ ಮೊದಲ ಐದು)')}</div>${dishBlocks}</div>
-        <div class="field ${inv ? 'invalid' : ''}"${P.tcAttr(inv ? 'TC-216' : null)}><input class="sr-only" tabindex="-1" aria-hidden="true" name="itemcount" id="f-itemcount-${ctx.device}" required pattern="[1-9][0-9]*" value="${Object.values(v.qty).reduce((a, b) => a + b, 0) || ''}" data-msgs="${esc(JSON.stringify({ required: ['Add at least one item', 'ಕನಿಷ್ಠ ಒಂದು ಐಟಂ ಸೇರಿಸಿ'], pattern: ['Add at least one item', 'ಕನಿಷ್ಠ ಒಂದು ಐಟಂ ಸೇರಿಸಿ'] }))}"><span class="err-msg" role="alert">${ic('circle-alert')}<span>${esc(itemsErr)}</span></span></div>`);
+        <div class="field ${inv ? 'invalid' : ''}"${P.tcAttr(inv ? 'TC-216' : null)}><label class="sr-only" for="f-itemcount-${ctx.device}">${L('Items', 'ಐಟಂಗಳು')}</label><input class="sr-only" tabindex="-1" aria-hidden="true" name="itemcount" id="f-itemcount-${ctx.device}" required pattern="[1-9][0-9]*" value="${Object.values(v.qty).reduce((a, b) => a + b, 0) || ''}" data-msgs="${esc(JSON.stringify({ required: ['Add at least one item', 'ಕನಿಷ್ಠ ಒಂದು ಐಟಂ ಸೇರಿಸಿ'], pattern: ['Add at least one item', 'ಕನಿಷ್ಠ ಒಂದು ಐಟಂ ಸೇರಿಸಿ'] }))}"><span class="err-msg" role="alert">${ic('circle-alert')}<span>${esc(itemsErr)}</span></span></div>`);
       const addr = sec(L('Delivery address', 'ಡೆಲಿವರಿ ವಿಳಾಸ'), `<div class="adm-form two">
         ${P.field({ name: 'house', label: L('House, flat or door', 'ಮನೆ, ಫ್ಲಾಟ್ ಅಥವಾ ಬಾಗಿಲು'), required: true, value: v.house, maxlength: 80, msgs: { required: ['Enter the house or door number', 'ಮನೆ ಅಥವಾ ಬಾಗಿಲು ಸಂಖ್ಯೆ ನಮೂದಿಸಿ'] } })}
         ${P.field({ name: 'street', label: L('Street and area', 'ಬೀದಿ ಮತ್ತು ಪ್ರದೇಶ'), required: true, value: v.street, maxlength: 120, msgs: { required: ['Enter the street and area', 'ಬೀದಿ ಮತ್ತು ಪ್ರದೇಶ ನಮೂದಿಸಿ'] } })}
@@ -506,6 +522,7 @@
     mount(root, ctx) {
       const f = root.querySelector('form[data-po]'); if (!f) return;
       const ph = f.querySelector('input[name=phone]'), ks = f.querySelector('select[name=kitchen]'), cnt = f.querySelector('input[name=itemcount]');
+      let total = D.deliveryFee;
       const sync = () => {
         const r = ph.value.trim() ? phoneErr(ph.value) : { error: 'required' };
         ph.setCustomValidity(r.error && r.error !== 'required' ? phoneMsg(r.error) : '');
@@ -516,10 +533,11 @@
         cnt.value = n ? String(n) : '';
         root.querySelector('[data-sum-items]').textContent = P.money(sum);
         root.querySelector('[data-sum-total]').textContent = P.money(sum + D.deliveryFee);
+        total = sum + D.deliveryFee;
       };
       f.addEventListener('input', sync, true); f.addEventListener('change', sync, true); sync();
       let sent = false;
-      P.validate(f, () => { if (sent) return; sent = true; f.querySelector('button[type=submit]').disabled = true; P.setQ({ state: 'placed' }); });
+      P.validate(f, (d) => { if (sent) return; sent = true; f.querySelector('button[type=submit]').disabled = true; P.setQ({ state: 'placed', ph: phoneErr(d.phone).phone || d.phone.trim(), nm: (d.name || '').trim(), k: d.kitchen, tot: total, sl: d.lang }); });
     },
   });
 
@@ -534,6 +552,8 @@
   ];
   const ZKN = { Koramangala: 'ಕೋರಮಂಗಲ', 'HSR Layout': 'ಎಚ್‌ಎಸ್‌ಆರ್ ಲೇಔಟ್', Indiranagar: 'ಇಂದಿರಾನಗರ', 'BTM Layout': 'ಬಿಟಿಎಂ ಲೇಔಟ್' };
   const zName = (n) => (n ? L(n, ZKN[n] || n) : '');
+  // Nearest zone whose radius covers the point (null when outside every zone).
+  const zoneAt = (lat, lng) => { if (!isFinite(lat) || !isFinite(lng)) return null; const r = Math.PI / 180; let best = null; ZONES.forEach((z) => { const a = Math.sin(((lat - z.lat) * r) / 2) ** 2 + Math.cos(lat * r) * Math.cos(z.lat * r) * Math.sin(((lng - z.lng) * r) / 2) ** 2, d = 2 * 6371 * Math.asin(Math.sqrt(a)); if (d <= z.km && (!best || d < best.d)) best = { ...z, d }; }); return best; };
   const KZONE = { nagvekars: 'Koramangala', prameela: 'HSR Layout', 'pingar-dhaba': 'HSR Layout', romansiah: 'Indiranagar', 'new-rameshwaram': 'Koramangala', 'babas-cafe': 'Koramangala', 'karavali-mane-oota': 'BTM Layout', 'ammana-adige': 'Koramangala', 'sharavathi-home-meals': 'Indiranagar', 'samrat-sea-food': 'HSR Layout', 'quick-bites-honnavar': '', 'ganesh-tiffin-room': 'Koramangala' };
   const verRef = (k) => (k.type === 'home_kitchen' ? (k.verification?.reference || '') : (k.fssai || ''));
   SCR({
@@ -602,14 +622,15 @@
       const base = { title: P.nm(k.name), back, tab: 'restaurants' };
       if (s === 'loading') return page(ctx, { ...base, body: P.ui.loading('detail', 2) });
       if (s === 'error') return page(ctx, { ...base, body: errBody(['this restaurant', 'ಈ ರೆಸ್ಟೋರೆಂಟ್']) });
-      if (s === 'verified') k = { ...k, status: 'active', verification: { kind: 'hygiene_check', reference: 'HYG-2026-012' } };
-      if (s === 'suspended') k = { ...k, status: 'suspended', suspensionReason: 'Hygiene complaint under review' };
+      if (s === 'verified') k = { ...k, status: 'active', verification: { kind: 'hygiene_check', reference: ctx.q.hyg || 'HYG-2026-012' } };
+      if (s === 'suspended') k = { ...k, status: 'suspended', suspensionReason: ctx.q.why || 'Hygiene complaint under review' };
       const isHome = k.type === 'home_kitchen';
       let top = '';
       if (s === 'verified') top = P.banner('ok', `<b>${L(`${P.nm(k.name)} is verified and active`, `${P.nm(k.name)} ಪರಿಶೀಲಿತ ಮತ್ತು ಸಕ್ರಿಯ`)}</b><br>${L(`Listed for customers in ${KZONE[k.key] || 'its zone'}. ${k.signins[0].personName} (${k.signins[0].phone}) can now sign in to the Restaurant app.`, `${zName(KZONE[k.key]) || 'ಅದರ ವಲಯ'} ದಲ್ಲಿ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುತ್ತದೆ. ${k.signins[0].personName} (${k.signins[0].phone}) ಈಗ ರೆಸ್ಟೋರೆಂಟ್ ಆ್ಯಪ್‌ಗೆ ಸೈನ್ ಇನ್ ಮಾಡಬಹುದು.`)}`, { tc: 'TC-175' });
       if (s === 'suspended') {
         const open = D.orders.filter((o) => o.kitchen === k.key && (o.status === 'placed' || ACTIVE.includes(o.status)));
-        top = P.banner('warn', `<b>${L('Suspended: Hygiene complaint under review', 'ಅಮಾನತು: ಸ್ವಚ್ಛತೆ ದೂರು ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ')}</b><br>${L(`Orders already accepted are finished (${open.map((o) => '#' + o.no).join(', ')}). New orders are blocked and the restaurant is hidden from customers.`, `ಈಗಾಗಲೇ ಒಪ್ಪಿದ ಆರ್ಡರ್‌ಗಳು ಮುಗಿಯುತ್ತವೆ (${open.map((o) => '#' + o.no).join(', ')}). ಹೊಸ ಆರ್ಡರ್‌ಗಳು ನಿರ್ಬಂಧಿತ ಮತ್ತು ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.`)}`, { tc: 'TC-616', icon: 'ban' });
+        const why = ctx.q.why ? L(ctx.q.why, ctx.q.why) : L('Hygiene complaint under review', 'ಸ್ವಚ್ಛತೆ ದೂರು ಪರಿಶೀಲನೆಯಲ್ಲಿದೆ'), ol = open.map((o) => '#' + o.no).join(', ');
+        top = P.banner('warn', `<b>${esc(L(`Suspended: ${why}`, `ಅಮಾನತು: ${why}`))}</b><br>${open.length ? L(`Orders already accepted are finished (${ol}).`, `ಈಗಾಗಲೇ ಒಪ್ಪಿದ ಆರ್ಡರ್‌ಗಳು ಮುಗಿಯುತ್ತವೆ (${ol}).`) : L('No orders were open.', 'ಯಾವುದೇ ಆರ್ಡರ್ ತೆರೆದಿರಲಿಲ್ಲ.')} ${L('New orders are blocked and the restaurant is hidden from customers.', 'ಹೊಸ ಆರ್ಡರ್‌ಗಳು ನಿರ್ಬಂಧಿತ ಮತ್ತು ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.')}`, { tc: 'TC-616', icon: 'ban' });
       }
       const head = `<div class="row between wrap" style="--g:10px"><div class="row wrap" style="--g:8px">${kStatusTag(k.status)}<span class="tag">${esc(typeLabel(k.type))}</span>${k.pureVeg ? `<span class="badge pureveg">${P.vmark(true)}${L('Pure veg', 'ಶುದ್ಧ ಸಸ್ಯಾಹಾರ')}</span>` : ''}</div><div class="row wrap" style="--g:8px">${k.status === 'suspended' ? P.btn(L('Reactivate', 'ಮರು ಸಕ್ರಿಯಗೊಳಿಸಿ'), { icon: 'circle-play', attrs: 'data-to-state="normal"' }) : k.status === 'active' ? P.btn(L('Suspend', 'ಅಮಾನತುಗೊಳಿಸಿ'), { kind: 'secondary', icon: 'ban', attrs: 'data-to-state="suspend-ask"' }) : ''}</div></div>`;
       const details = sec(L('Details', 'ವಿವರಗಳು'), kv([[L('Name', 'ಹೆಸರು'), `${esc(k.name.en)}<div class="small muted" lang="kn">${esc(k.name.kn)}</div>`], [L('Address', 'ವಿಳಾಸ'), esc(k.address)], [L('Landmark', 'ಹೆಗ್ಗುರುತು'), esc(k.landmark)], [L('Prep time', 'ತಯಾರಿ ಸಮಯ'), esc(mins(k.prepMinutes))], [L('Delivery zone', 'ಡೆಲಿವರಿ ವಲಯ'), esc(zName(KZONE[k.key]) || '-')], [L('Hours today', 'ಇಂದಿನ ಸಮಯ'), esc((k.hours?.['4'] || [{ opens: '07:00', closes: '11:00' }]).map((h) => `${h.opens}–${h.closes}`).join(', ') || L('Closed', 'ಮುಚ್ಚಿದೆ'))]]));
@@ -617,16 +638,16 @@
       let ver;
       if (k.status === 'pending') {
         ver = isHome ? `${P.banner('warn', L('Home kitchens are verified by a hygiene check visit instead of an FSSAI licence. Record the visit to activate.', 'ಮನೆ ಅಡುಗೆಮನೆಗಳನ್ನು FSSAI ಬದಲು ಸ್ವಚ್ಛತಾ ಭೇಟಿಯಿಂದ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ. ಸಕ್ರಿಯಗೊಳಿಸಲು ಭೇಟಿ ದಾಖಲಿಸಿ.'), { icon: 'hourglass' })}
-          <form data-validate data-success="verified" class="stack" style="--g:12px">${P.errSummary()}<div class="adm-form two">
+          <form data-validate="manual" data-verify-form class="stack" style="--g:12px">${P.errSummary()}<div class="adm-form two">
           ${P.field({ name: 'hyg', label: L('Hygiene check reference', 'ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ ಉಲ್ಲೇಖ'), required: true, value: 'HYG-2026-012', pattern: 'HYG-[0-9]{4}-[0-9]{3}', hint: 'HYG-2026-012', msgs: { required: ['Enter the hygiene check reference', 'ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ ಉಲ್ಲೇಖ ನಮೂದಿಸಿ'], pattern: ['Use the form HYG-2026-012', 'HYG-2026-012 ರೂಪದಲ್ಲಿ ಬರೆಯಿರಿ'] } })}
           ${P.field({ name: 'hygdate', type: 'date', label: L('Visit date', 'ಭೇಟಿ ದಿನಾಂಕ'), required: true, value: '2026-12-16', max: '2026-12-17', msgs: { required: ['Enter the visit date', 'ಭೇಟಿ ದಿನಾಂಕ ನಮೂದಿಸಿ'], max: ['The visit date cannot be in the future', 'ಭೇಟಿ ದಿನಾಂಕ ಭವಿಷ್ಯದಲ್ಲಿರಬಾರದು'] } })}</div>
           ${P.btn(L('Record check and activate', 'ಪರಿಶೀಲನೆ ದಾಖಲಿಸಿ ಸಕ್ರಿಯಗೊಳಿಸಿ'), { type: 'submit', icon: 'badge-check' })}</form>`
           : `${P.banner('warn', L('Check the FSSAI certificate, then mark it verified.', 'FSSAI ಪ್ರಮಾಣಪತ್ರ ಪರಿಶೀಲಿಸಿ, ನಂತರ ಪರಿಶೀಲಿತ ಎಂದು ಗುರುತಿಸಿ.'))}${P.btn(L('Mark verified and activate', 'ಪರಿಶೀಲಿತ ಎಂದು ಗುರುತಿಸಿ ಸಕ್ರಿಯಗೊಳಿಸಿ'), { icon: 'badge-check', attrs: 'data-to-state="verified"' })}`;
-      } else ver = kv([[isHome ? L('Hygiene check', 'ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ') : L('FSSAI licence', 'FSSAI ಪರವಾನಗಿ'), `<span class="num">${esc(verRef(k) || k.verification?.reference || '-')}</span> ${P.tag(L('Verified', 'ಪರಿಶೀಲಿತ'), 'ok', 'badge-check')}`], [L('Checked by', 'ಪರಿಶೀಲಿಸಿದವರು'), 'Operations Admin · 2 Dec 2026']]);
+      } else ver = kv([[isHome ? L('Hygiene check', 'ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ') : L('FSSAI licence', 'FSSAI ಪರವಾನಗಿ'), `<span class="num">${esc(verRef(k) || k.verification?.reference || '-')}</span> ${P.tag(L('Verified', 'ಪರಿಶೀಲಿತ'), 'ok', 'badge-check')}`], [L('Checked by', 'ಪರಿಶೀಲಿಸಿದವರು'), s === 'verified' ? `${opName()} · ${dmy(ctx.q.hd || '2026-12-16')}` : 'Operations Admin · 2 Dec 2026']]);
       const verification = sec(L('Licence or hygiene check', 'ಪರವಾನಗಿ ಅಥವಾ ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ'), ver);
       // logins and contacts
       const li = s === 'logins-invalid', lo = s === 'logins-ok';
-      const logins = `<div class="card flat adm-mlist"${P.tcAttr(s === 'normal' ? 'TC-604' : null)}>${k.signins.map((x) => `<div class="adm-mrow">${ic('key-round')}<div class="grow"><b class="num">${esc(x.phone)}</b><div class="small muted">${esc(x.personName)} · ${L('signs in to this restaurant only', 'ಈ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಮಾತ್ರ ಸೈನ್ ಇನ್')}</div></div></div>`).join('')}${k.contacts.map((x) => `<div class="adm-mrow">${ic('phone')}<div class="grow"><b class="num">${esc(x.phone)}</b><div class="small muted">${x.isPrimary ? L('Primary contact · shown to customers · cannot sign in', 'ಮುಖ್ಯ ಸಂಪರ್ಕ · ಗ್ರಾಹಕರಿಗೆ ಕಾಣುತ್ತದೆ · ಸೈನ್ ಇನ್ ಆಗದು') : L('Contact · cannot sign in', 'ಸಂಪರ್ಕ · ಸೈನ್ ಇನ್ ಆಗದು')}</div></div>${x.isPrimary ? P.tag(L('Primary', 'ಮುಖ್ಯ'), 'info') : ''}</div>`).join('')}</div>`;
+      const logins = `<div class="card flat adm-mlist"${P.tcAttr(s === 'normal' ? 'TC-604' : null)}>${k.signins.map((x) => `<div class="adm-mrow" data-login-row>${ic('key-round')}<div class="grow"><b class="num">${esc(x.phone)}</b><div class="small muted">${esc(x.personName)} · ${L('signs in to this restaurant only', 'ಈ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಮಾತ್ರ ಸೈನ್ ಇನ್')}</div></div></div>`).join('')}${k.contacts.map((x) => `<div class="adm-mrow">${ic('phone')}<div class="grow"><b class="num">${esc(x.phone)}</b><div class="small muted">${x.isPrimary ? L('Primary contact · shown to customers · cannot sign in', 'ಮುಖ್ಯ ಸಂಪರ್ಕ · ಗ್ರಾಹಕರಿಗೆ ಕಾಣುತ್ತದೆ · ಸೈನ್ ಇನ್ ಆಗದು') : L('Contact · cannot sign in', 'ಸಂಪರ್ಕ · ಸೈನ್ ಇನ್ ಆಗದು')}</div></div>${x.isPrimary ? P.tag(L('Primary', 'ಮುಖ್ಯ'), 'info') : ''}</div>`).join('')}</div>`;
       const addLogin = `<form data-validate="manual" data-login-form data-self="${k.key}" class="stack" style="--g:12px">${P.errSummary()}<div class="adm-form two">
         ${P.field({ name: 'lphone', type: 'tel', inputmode: 'tel', label: L('New sign-in number', 'ಹೊಸ ಸೈನ್ ಇನ್ ಸಂಖ್ಯೆ'), required: true, prefix: '+91', value: li ? '9000000303' : lo ? '9000000399' : '', error: li ? L("Already a login for Udupi's Pingar Dhaba: one number, one restaurant", 'ಈಗಾಗಲೇ ಉಡುಪಿಯವರ ಪಿಂಗಾರ ಢಾಬಾ ಲಾಗಿನ್: ಒಂದು ಸಂಖ್ಯೆ, ಒಂದು ರೆಸ್ಟೋರೆಂಟ್') : '', tc: li ? 'TC-180' : null, msgs: { required: ['Enter the mobile number', 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ನಮೂದಿಸಿ'] } })}
         ${P.field({ name: 'lname', label: L('Person name', 'ವ್ಯಕ್ತಿಯ ಹೆಸರು'), required: true, value: li ? '' : lo ? 'Ganesh Harikantra' : '', maxlength: 60, error: li ? L('Enter the person’s name', 'ವ್ಯಕ್ತಿಯ ಹೆಸರು ನಮೂದಿಸಿ') : '', tc: li ? 'TC-612' : null, msgs: { required: ['Enter the person’s name', 'ವ್ಯಕ್ತಿಯ ಹೆಸರು ನಮೂದಿಸಿ'] } })}</div>
@@ -651,7 +672,7 @@
       let overlay = '';
       if (s === 'suspend-ask' || s === 'suspend') {
         const bad = s === 'suspend';
-        overlay = P.ui.sheet(`<form data-validate data-success="suspended" class="stack" style="--g:14px"><h2 class="modal-h">${L(`Suspend ${P.nm(k.name)}?`, `${P.nm(k.name)} ಅಮಾನತುಗೊಳಿಸಬೇಕೇ?`)}</h2><p class="small muted">${L('Orders already accepted are finished. New orders are blocked and the restaurant is hidden from customers.', 'ಈಗಾಗಲೇ ಒಪ್ಪಿದ ಆರ್ಡರ್‌ಗಳು ಮುಗಿಯುತ್ತವೆ. ಹೊಸ ಆರ್ಡರ್ ನಿರ್ಬಂಧಿತ, ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.')}</p>${P.errSummary()}
+        overlay = P.ui.sheet(`<form data-validate="manual" data-suspend-form class="stack" style="--g:14px"><h2 class="modal-h">${L(`Suspend ${P.nm(k.name)}?`, `${P.nm(k.name)} ಅಮಾನತುಗೊಳಿಸಬೇಕೇ?`)}</h2><p class="small muted">${L('Orders already accepted are finished. New orders are blocked and the restaurant is hidden from customers.', 'ಈಗಾಗಲೇ ಒಪ್ಪಿದ ಆರ್ಡರ್‌ಗಳು ಮುಗಿಯುತ್ತವೆ. ಹೊಸ ಆರ್ಡರ್ ನಿರ್ಬಂಧಿತ, ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.')}</p>${P.errSummary()}
           ${P.field({ name: 'sreason', type: 'textarea', rows: 3, label: L('Reason', 'ಕಾರಣ'), required: true, value: bad ? '' : 'Hygiene complaint under review', maxlength: 300, error: bad ? L('Enter a reason to suspend', 'ಅಮಾನತಿಗೆ ಕಾರಣ ನಮೂದಿಸಿ') : '', tc: bad ? 'TC-178' : null, hint: L('Shown to the restaurant in its app.', 'ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಅದರ ಆ್ಯಪ್‌ನಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ.'), msgs: { required: ['Enter a reason to suspend', 'ಅಮಾನತಿಗೆ ಕಾರಣ ನಮೂದಿಸಿ'] } })}
           <div class="row wrap" style="--g:8px;justify-content:flex-end">${P.btn(L('Keep active', 'ಸಕ್ರಿಯವಾಗಿಡಿ'), { kind: 'ghost', attrs: 'data-to-state="normal"' })}${P.btn(L('Suspend', 'ಅಮಾನತುಗೊಳಿಸಿ'), { kind: 'danger', type: 'submit', icon: 'ban' })}</div></form>`);
       }
@@ -667,10 +688,19 @@
           let m = r.error && r.error !== 'required' ? phoneMsg(r.error) : '';
           const used = !m && r.phone && D.kitchens.find((k) => k.key !== f.dataset.self && k.signins.some((x) => x.phone === r.phone));
           if (used) m = L(`Already a login for ${P.nm(used.name)}: one number, one restaurant`, `ಈಗಾಗಲೇ ${P.nm(used.name)} ಲಾಗಿನ್: ಒಂದು ಸಂಖ್ಯೆ, ಒಂದು ರೆಸ್ಟೋರೆಂಟ್`);
+          if (!m && r.phone && (K(f.dataset.self)?.signins || []).some((x) => x.phone === r.phone)) m = L('Already a sign-in number for this restaurant', 'ಈ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಈಗಾಗಲೇ ಸೈನ್ ಇನ್ ಸಂಖ್ಯೆ');
           ph.setCustomValidity(m);
         };
         f.addEventListener('input', set, true); set();
-        P.validate(f, () => { f.insertAdjacentHTML('beforeend', P.ui.toast(L('Sign-in number added', 'ಸೈನ್ ಇನ್ ಸಂಖ್ಯೆ ಸೇರಿಸಲಾಗಿದೆ'))); });
+        P.validate(f, (d) => {
+          const phn = phoneErr(d.lphone).phone || d.lphone.trim(), who = d.lname.trim(), kk = K(f.dataset.self);
+          if (kk) kk.signins.push({ phone: phn, personName: who });
+          const rows = root.querySelectorAll('[data-login-row]'), html = `<div class="adm-mrow" data-login-row>${ic('key-round')}<div class="grow"><b class="num">${esc(phn)}</b><div class="small muted">${esc(who)} · ${L('signs in to this restaurant only', 'ಈ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಮಾತ್ರ ಸೈನ್ ಇನ್')}</div></div>${P.tag(L('Added now', 'ಈಗ ಸೇರಿಸಲಾಗಿದೆ'), 'ok')}</div>`;
+          if (rows.length) rows[rows.length - 1].insertAdjacentHTML('afterend', html); else root.querySelector('.adm-mlist')?.insertAdjacentHTML('afterbegin', html);
+          f.reset(); f.classList.remove('tried'); f.querySelectorAll('.field').forEach((x) => x.classList.remove('valid', 'invalid')); set();
+          f.querySelector('.toast')?.remove();
+          f.insertAdjacentHTML('beforeend', P.ui.toast(L(`Sign-in number ${phn} added for ${who}`, `${who} ಅವರಿಗೆ ಸೈನ್ ಇನ್ ಸಂಖ್ಯೆ ${phn} ಸೇರಿಸಲಾಗಿದೆ`)));
+        });
       }
       const g = root.querySelector('[data-contact-form]');
       if (g) {
@@ -678,8 +708,19 @@
         const set = () => { const r = ph.value.trim() ? phoneErr(ph.value) : { error: 'required' }; ph.setCustomValidity(r.error && r.error !== 'required' ? phoneMsg(r.error) : ''); pr.setCustomValidity(pr.checked && g.dataset.primary === '1' ? L('Only one primary contact per restaurant', 'ಪ್ರತಿ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಒಂದೇ ಮುಖ್ಯ ಸಂಪರ್ಕ') : ''); };
         g.addEventListener('input', set, true); g.addEventListener('change', set, true); set();
         g.addEventListener('submit', () => { pe.hidden = pr.validity.valid; }, true);
-        P.validate(g, () => { g.insertAdjacentHTML('beforeend', P.ui.toast(L('Contact added', 'ಸಂಪರ್ಕ ಸೇರಿಸಲಾಗಿದೆ'))); });
+        P.validate(g, (d) => {
+          const phn = phoneErr(d.cphone).phone || d.cphone.trim(), prim = !!d.primary;
+          root.querySelector('.adm-mlist')?.insertAdjacentHTML('beforeend', `<div class="adm-mrow">${ic('phone')}<div class="grow"><b class="num">${esc(phn)}</b><div class="small muted">${prim ? L('Primary contact · shown to customers · cannot sign in', 'ಮುಖ್ಯ ಸಂಪರ್ಕ · ಗ್ರಾಹಕರಿಗೆ ಕಾಣುತ್ತದೆ · ಸೈನ್ ಇನ್ ಆಗದು') : L('Contact · cannot sign in', 'ಸಂಪರ್ಕ · ಸೈನ್ ಇನ್ ಆಗದು')}</div></div>${P.tag(L('Added now', 'ಈಗ ಸೇರಿಸಲಾಗಿದೆ'), 'ok')}</div>`);
+          if (prim) g.dataset.primary = '1';
+          g.reset(); g.classList.remove('tried'); g.querySelectorAll('.field').forEach((x) => x.classList.remove('valid', 'invalid')); pe.hidden = true; set();
+          g.querySelector('.toast')?.remove();
+          g.insertAdjacentHTML('beforeend', P.ui.toast(L(`Contact ${phn} added`, `ಸಂಪರ್ಕ ${phn} ಸೇರಿಸಲಾಗಿದೆ`)));
+        });
       }
+      const vf = root.querySelector('[data-verify-form]');
+      if (vf) P.validate(vf, (d) => P.setQ({ state: 'verified', hyg: d.hyg.trim().toUpperCase(), hd: d.hygdate }));
+      const sf = root.querySelector('[data-suspend-form]');
+      if (sf) P.validate(sf, (d) => P.setQ({ state: 'suspended', why: d.sreason.trim() }));
     },
   });
 
@@ -712,8 +753,17 @@
       const s = ctx.state;
       const back = ctx.href('admin/restaurants');
       const base = { title: L('Add restaurant', 'ರೆಸ್ಟೋರೆಂಟ್ ಸೇರಿಸಿ'), back, tab: 'restaurants' };
-      if (s === 'saved') return page(ctx, { ...base, body: `<div class="card pad">${P.ui.success({ title: L('Ganesh Tiffin Room saved as pending', 'ಗಣೇಶ ಟಿಫಿನ್ ರೂಮ್ ಬಾಕಿ ಸ್ಥಿತಿಯಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ'), body: L('Home kitchen in Koramangala zone. It is not shown to customers until the hygiene check is recorded and it is activated.', 'ಕೋರಮಂಗಲ ವಲಯದ ಮನೆ ಅಡುಗೆಮನೆ. ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ ದಾಖಲಿಸಿ ಸಕ್ರಿಯಗೊಳಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.'), action: P.btn(L('Record hygiene check', 'ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ ದಾಖಲಿಸಿ'), { href: ctx.href('admin/restaurant', { k: 'ganesh-tiffin-room', state: 'pending' }), icon: 'badge-check', lg: true }) })}</div>
-          <div class="card flat pad"${P.tcAttr('TC-182')}><div class="eyebrow">${L('Shown in both languages', 'ಎರಡೂ ಭಾಷೆಗಳಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ')}</div><div class="row wrap mt-2" style="--g:16px"><div><span class="small muted">English</span><div class="b">Ganesh Tiffin Room</div></div><div><span class="small muted">ಕನ್ನಡ</span><div class="b" lang="kn">ಗಣೇಶ ಟಿಫಿನ್ ರೂಮ್</div></div></div></div>` });
+      if (s === 'saved') {
+        const q = ctx.q, live = !!q.en;
+        const en = live ? q.en : 'Ganesh Tiffin Room', kn = live ? (q.kn || '') : 'ಗಣೇಶ ಟಿಫಿನ್ ರೂಮ್', ty = live ? (q.ty || 'restaurant') : 'home_kitchen', st = live ? (q.st || 'pending') : 'pending';
+        const z = live ? zoneAt(+q.lat, +q.lng) : ZONES[0];
+        const stL = { pending: L('pending', 'ಬಾಕಿ'), active: L('active', 'ಸಕ್ರಿಯ'), suspended: L('suspended', 'ಅಮಾನತು') }[st] || st;
+        const where = z ? L(`${typeLabel(ty)} in ${z.name} zone.`, `${zName(z.name)} ವಲಯದ ${typeLabel(ty)}.`) : L(`${typeLabel(ty)} outside every delivery zone: not listed until a zone covers it.`, `${typeLabel(ty)}, ಯಾವುದೇ ಡೆಲಿವರಿ ವಲಯದ ಹೊರಗೆ: ವಲಯ ಸೇರುವವರೆಗೆ ಪಟ್ಟಿಯಲ್ಲಿ ಕಾಣದು.`);
+        const next = st === 'active' ? L('It is listed for customers now.', 'ಈಗ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುತ್ತದೆ.') : st === 'suspended' ? L('It stays hidden from customers until it is reactivated.', 'ಮರು ಸಕ್ರಿಯಗೊಳಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.') : ty === 'home_kitchen' ? L('It is not shown to customers until the hygiene check is recorded and it is activated.', 'ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ ದಾಖಲಿಸಿ ಸಕ್ರಿಯಗೊಳಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.') : L('It is not shown to customers until the FSSAI licence is checked and it is activated.', 'FSSAI ಪರವಾನಗಿ ಪರಿಶೀಲಿಸಿ ಸಕ್ರಿಯಗೊಳಿಸುವವರೆಗೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.');
+        const act = live ? `<div class="row wrap" style="--g:8px;justify-content:center">${P.btn(L('All restaurants', 'ಎಲ್ಲ ರೆಸ್ಟೋರೆಂಟ್‌ಗಳು'), { href: back, icon: 'store', lg: true })}${P.btn(L('Add another', 'ಇನ್ನೊಂದು ಸೇರಿಸಿ'), { kind: 'secondary', icon: 'plus', href: ctx.href('admin/restaurant-new', { state: 'blank' }) })}</div>` : P.btn(L('Record hygiene check', 'ಸ್ವಚ್ಛತಾ ಪರಿಶೀಲನೆ ದಾಖಲಿಸಿ'), { href: ctx.href('admin/restaurant', { k: 'ganesh-tiffin-room', state: 'pending' }), icon: 'badge-check', lg: true });
+        return page(ctx, { ...base, body: `<div class="card pad">${P.ui.success({ title: L(`${en} saved as ${stL}`, `${kn || en} ${stL} ಸ್ಥಿತಿಯಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ`), body: esc(`${where} ${next}`), action: act })}</div>
+          <div class="card flat pad"${P.tcAttr('TC-182')}><div class="eyebrow">${L('Shown in both languages', 'ಎರಡೂ ಭಾಷೆಗಳಲ್ಲಿ ತೋರಿಸಲಾಗುತ್ತದೆ')}</div><div class="row wrap mt-2" style="--g:16px"><div><span class="small muted">English</span><div class="b">${esc(en)}</div></div><div><span class="small muted">ಕನ್ನಡ</span><div class="b" lang="kn">${esc(kn || en)}</div>${kn ? '' : `<div class="small muted">${L('No Kannada name: the English name is shown', 'ಕನ್ನಡ ಹೆಸರಿಲ್ಲ: ಇಂಗ್ಲಿಷ್ ಹೆಸರು ತೋರಿಸಲಾಗುತ್ತದೆ')}</div>`}</div></div></div>` });
+      }
       if (s === 'error') return page(ctx, { ...base, body: P.ui.error({ title: L('Restaurant not saved', 'ರೆಸ್ಟೋರೆಂಟ್ ಉಳಿಸಲಾಗಲಿಲ್ಲ'), body: L('No connection to the server. Your entries are kept; try again.', 'ಸರ್ವರ್ ಸಂಪರ್ಕವಿಲ್ಲ. ನಿಮ್ಮ ನಮೂದುಗಳು ಉಳಿದಿವೆ; ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'), action: P.btn(L('Try again', 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ'), { icon: 'rotate-cw', attrs: 'data-to-state="normal"' }) }) });
       const inv = s === 'invalid', fs = s === 'fssai';
       const v = s === 'blank' ? { en: '', kn: '', type: '', veg: '', addr: '', lm: '', lat: '', lng: '', prep: '', fssai: '', st: 'pending', reason: '', lphone: '', lname: '', cphone: '' }
@@ -784,6 +834,8 @@
       const warn = root.querySelector('[data-fssai-warn]');
       const sync = () => {
         const fe = fssaiErr(g('fssai').value, g('type').value, '');
+        const zn = root.querySelector('[data-zone-note]');
+        if (zn && g('lat').value !== '' && g('lng').value !== '') { const z = zoneAt(+g('lat').value, +g('lng').value); zn.innerHTML = `${ic('map', 'i-14')} ${z ? L(`Zone: ${z.name} (${z.id}). A restaurant outside every zone is saved but not listed.`, `ವಲಯ: ${zName(z.name)} (${z.id}). ಯಾವುದೇ ವಲಯದ ಹೊರಗಿನ ರೆಸ್ಟೋರೆಂಟ್ ಉಳಿಯುತ್ತದೆ ಆದರೆ ಪಟ್ಟಿಯಲ್ಲಿ ಕಾಣುವುದಿಲ್ಲ.`) : L('Outside every delivery zone: it is saved but not listed for customers.', 'ಯಾವುದೇ ಡೆಲಿವರಿ ವಲಯದ ಹೊರಗೆ: ಉಳಿಸಲಾಗುತ್ತದೆ ಆದರೆ ಗ್ರಾಹಕರಿಗೆ ಕಾಣುವುದಿಲ್ಲ.')}`; }
         g('fssai').setCustomValidity(fe);
         const v = g('fssai').value.trim();
         warn.textContent = !fe && v ? (v.slice(1, 3) !== '12' && v.slice(1, 3) !== '00' ? L('Licence from another state: accepted, check the certificate (to confirm)', 'ಬೇರೆ ರಾಜ್ಯದ ಪರವಾನಗಿ: ಸ್ವೀಕೃತ, ಪ್ರಮಾಣಪತ್ರ ಪರಿಶೀಲಿಸಿ (ದೃಢೀಕರಿಸಬೇಕು)') : v[0] === '2' && g('type').value !== 'home_kitchen' ? L('Registration instead of a licence: accepted for small businesses, question for review (to confirm)', 'ಪರವಾನಗಿ ಬದಲು ನೋಂದಣಿ: ಸಣ್ಣ ವ್ಯಾಪಾರಕ್ಕೆ ಸ್ವೀಕೃತ, ಪರಿಶೀಲನೆಗೆ ಪ್ರಶ್ನೆ (ದೃಢೀಕರಿಸಬೇಕು)') : L('Format looks right', 'ರೂಪ ಸರಿಯಾಗಿದೆ')) : '';
@@ -791,7 +843,7 @@
         ['lphone', 'cphone'].forEach((n) => { const el = g(n), raw = el.value.trim(); if (!raw) { el.setCustomValidity(''); return; } const r = phoneErr(raw); let m = r.error ? phoneMsg(r.error) : ''; if (!m && n === 'lphone') { const used = D.kitchens.find((k) => k.signins.some((x) => x.phone === r.phone)); if (used) m = L(`Already a login for ${P.nm(used.name)}`, `ಈಗಾಗಲೇ ${P.nm(used.name)} ಲಾಗಿನ್`); } el.setCustomValidity(m); });
       };
       f.addEventListener('input', sync, true); f.addEventListener('change', sync, true); sync();
-      P.validate(f, () => P.setQ({ state: 'saved' }));
+      P.validate(f, (d) => P.setQ({ state: 'saved', en: d.en.trim(), kn: (d.kn || '').trim(), ty: d.type, st: d.st, lat: d.lat, lng: d.lng }));
     },
   });
 
@@ -840,13 +892,14 @@
       { id: 'saved', label: 'Rider saved', kind: 'success', tcs: ['TC-183'] },
       { id: 'edit', label: 'Edit rider', kind: 'data', tcs: [] },
       { id: 'busy', label: 'Deactivate with an order on hand', kind: 'edge', tcs: ['TC-626'] },
+      { id: 'deactivated', label: 'Rider deactivated', kind: 'success', tcs: [] },
       { id: 'reactivated', label: 'Reactivated', kind: 'edge', tcs: ['TC-631'] },
       { id: 'saving', label: 'Saving', kind: 'loading', tcs: [] },
       { id: 'error', label: 'Could not save', kind: 'error', tcs: [] },
     ],
     render(ctx) {
       const s = ctx.state;
-      const editId = ctx.q.id || (['edit', 'busy', 'reactivated'].includes(s) ? 'RDR-002' : '');
+      const editId = ctx.q.id || (['edit', 'busy', 'reactivated', 'deactivated'].includes(s) ? 'RDR-002' : '');
       const r0 = editId ? rid(editId) : null;
       const back = ctx.href('admin/riders');
       const base = { title: r0 ? r0.name : L('Add rider', 'ರೈಡರ್ ಸೇರಿಸಿ'), sub: r0 ? `${r0.id} · ${r0.phone}` : L('Riders sign in with this phone number', 'ರೈಡರ್‌ಗಳು ಈ ಫೋನ್ ಸಂಖ್ಯೆಯಿಂದ ಸೈನ್ ಇನ್ ಮಾಡುತ್ತಾರೆ'), back, tab: 'riders' };
@@ -856,14 +909,20 @@
       }
       if (s === 'error') return page(ctx, { ...base, body: P.ui.error({ title: L('Rider not saved', 'ರೈಡರ್ ಉಳಿಸಲಾಗಲಿಲ್ಲ'), body: L('No connection to the server. Your entries are kept; try again.', 'ಸರ್ವರ್ ಸಂಪರ್ಕವಿಲ್ಲ. ನಿಮ್ಮ ನಮೂದುಗಳು ಉಳಿದಿವೆ; ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.'), action: P.btn(L('Try again', 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ'), { icon: 'rotate-cw', attrs: 'data-to-state="filled"' }) }) });
       const inv = s === 'invalid';
-      const v = r0 ? { name: r0.name, phone: r0.phone, vehicle: r0.vehicle, reg: r0.reg, active: s === 'busy' ? false : r0.active === 'yes' }
+      const v = r0 ? { name: r0.name, phone: r0.phone, vehicle: r0.vehicle, reg: r0.reg, active: s === 'busy' || s === 'deactivated' ? false : s === 'reactivated' ? true : r0.active === 'yes' }
         : inv ? { name: '', phone: '90000002', vehicle: '', reg: 'KA01AB1234567890123XY', active: true }
           : s === 'filled' || s === 'saving' ? { name: 'Ganesh Rider', phone: '9000000222', vehicle: 'two_wheeler', reg: 'KA 01 AB 5555', active: true }
             : s === 'formats' ? { name: 'Kiran Rider', phone: '9000000224', vehicle: 'two_wheeler', reg: 'ka01ab9012', active: true }
               : { name: '', phone: '', vehicle: '', reg: '', active: true };
       let top = '';
-      if (s === 'busy') top = P.banner('err', `<b>${L('Cannot deactivate yet', 'ಇನ್ನೂ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗದು')}</b><br>${L('Suresh Gouda is carrying order #1018. Reassign it first; then he can be deactivated (to confirm).', 'ಸುರೇಶ್ ಗೌಡ #1018 ಆರ್ಡರ್ ಹೊತ್ತಿದ್ದಾರೆ. ಮೊದಲು ಮರುನಿಯೋಜಿಸಿ; ನಂತರ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಬಹುದು (ದೃಢೀಕರಿಸಬೇಕು).')}<div class="mt-2">${P.btn(L('Reassign #1018', '#1018 ಮರುನಿಯೋಜಿಸಿ'), { kind: 'secondary', icon: 'repeat', href: ctx.href('admin/order', { no: 1018 }) })}</div>`, { tc: 'TC-626', icon: 'package' });
-      if (s === 'reactivated') top = P.banner('ok', `<b>${L('Suresh Gouda is active again', 'ಸುರೇಶ್ ಗೌಡ ಮತ್ತೆ ಸಕ್ರಿಯ')}</b><br>${L('He must sign in again with a new code; his old session stays ended.', 'ಅವರು ಹೊಸ ಕೋಡ್‌ನಿಂದ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಬೇಕು; ಹಳೆಯ ಸೆಷನ್ ಮುಗಿದೇ ಇರುತ್ತದೆ.')}`, { tc: 'TC-631' });
+      const rn = r0 ? r0.name : 'Suresh Gouda', onHand = r0 ? D.orders.filter((o) => o.rider === r0.id && ACTIVE.includes(o.status)) : [];
+      if (s === 'busy') {
+        const bo = ctx.q.id && onHand.length ? onHand[0] : null, bn = bo ? bo.no : 1018, nm = ctx.q.id ? rn : 'Suresh Gouda';
+        const msg = bo && bo.status === 'picked_up' ? L(`${nm} is delivering order #${bn} (picked up). Deactivate after it is delivered (to confirm).`, `${nm} #${bn} ಆರ್ಡರ್ ತಲುಪಿಸುತ್ತಿದ್ದಾರೆ (ಪಿಕ್ ಅಪ್ ಆಗಿದೆ). ತಲುಪಿದ ನಂತರ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ (ದೃಢೀಕರಿಸಬೇಕು).`) : L(`${nm} is carrying order #${bn}. Reassign it first; then ${nm} can be deactivated (to confirm).`, `${nm} #${bn} ಆರ್ಡರ್ ಹೊತ್ತಿದ್ದಾರೆ. ಮೊದಲು ಮರುನಿಯೋಜಿಸಿ; ನಂತರ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಬಹುದು (ದೃಢೀಕರಿಸಬೇಕು).`);
+        top = P.banner('err', `<b>${L('Cannot deactivate yet', 'ಇನ್ನೂ ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗದು')}</b><br>${esc(msg)}<div class="mt-2">${P.btn(bo && bo.status === 'picked_up' ? L(`Open #${bn}`, `#${bn} ತೆರೆಯಿರಿ`) : L(`Reassign #${bn}`, `#${bn} ಮರುನಿಯೋಜಿಸಿ`), { kind: 'secondary', icon: 'repeat', href: ctx.href('admin/order', { no: bn }) })}</div>`, { tc: 'TC-626', icon: 'package' });
+      }
+      if (s === 'deactivated') top = P.banner('ok', `<b>${esc(L(`${rn} deactivated`, `${rn} ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ`))}</b><br>${L('The session ended at once. No sign-in or new jobs until reactivated.', 'ಸೆಷನ್ ತಕ್ಷಣ ಮುಗಿದಿದೆ. ಮರು ಸಕ್ರಿಯಗೊಳಿಸುವವರೆಗೆ ಸೈನ್ ಇನ್ ಅಥವಾ ಹೊಸ ಕೆಲಸ ಇಲ್ಲ.')}`, { icon: 'ban' });
+      if (s === 'reactivated') top = P.banner('ok', `<b>${esc(L(`${rn} is active again`, `${rn} ಮತ್ತೆ ಸಕ್ರಿಯ`))}</b><br>${L('A new sign-in code is needed; the old session stays ended.', 'ಹೊಸ ಸೈನ್ ಇನ್ ಕೋಡ್ ಬೇಕು; ಹಳೆಯ ಸೆಷನ್ ಮುಗಿದೇ ಇರುತ್ತದೆ.')}`, { tc: 'TC-631' });
       const regHint = L('Saved in capitals without spaces. Not needed for bicycles.', 'ಖಾಲಿ ಜಾಗವಿಲ್ಲದೆ ದೊಡ್ಡಕ್ಷರದಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ. ಸೈಕಲ್‌ಗೆ ಬೇಕಿಲ್ಲ.');
       const form = `<form data-validate="manual" data-rider-form data-self="${r0 ? r0.id : ''}" class="stack" style="--g:16px">${P.errSummary()}
         ${sec(L('Rider', 'ರೈಡರ್'), `<div class="adm-form two">
@@ -912,7 +971,7 @@
       };
       f.addEventListener('input', sync, true); f.addEventListener('change', sync, true); sync();
       P.validate(f, (d) => {
-        if (f.dataset.self) { const on = sw.getAttribute('aria-checked') === 'true', was = rid(f.dataset.self).active === 'yes'; if (on !== was || ctx.state === 'busy') { P.setQ({ state: on ? 'reactivated' : 'busy' }); return; } f.insertAdjacentHTML('beforeend', P.ui.toast(L('Changes saved', 'ಬದಲಾವಣೆ ಉಳಿಸಲಾಗಿದೆ'))); return; }
+        if (f.dataset.self) { const on = sw.getAttribute('aria-checked') === 'true', was = rid(f.dataset.self).active === 'yes'; if (on !== was || ctx.state === 'busy') { const busy = D.orders.some((o) => o.rider === f.dataset.self && ACTIVE.includes(o.status)); P.setQ({ state: on ? 'reactivated' : busy ? 'busy' : 'deactivated' }); return; } f.insertAdjacentHTML('beforeend', P.ui.toast(L('Changes saved', 'ಬದಲಾವಣೆ ಉಳಿಸಲಾಗಿದೆ'))); return; }
         P.store.adminRider = { name: d.name.trim(), phone: phoneErr(d.phone).phone || d.phone, vehicle: d.vehicle, reg: regNorm(d.reg) };
         P.setQ({ state: 'saved' });
       });
@@ -923,7 +982,7 @@
      Delivery zones and fees (F-O04)
      ====================================================================== */
   function zoneMap(zs, hl) {
-    return `<div class="mapbox adm-mapw" style="min-height:260px"><div class="road" style="left:0;right:0;top:46%;height:12px"></div><div class="road" style="top:0;bottom:0;left:38%;width:10px"></div><div class="road" style="top:0;bottom:0;left:72%;width:7px;transform:skewX(-12deg)"></div>${zs.map((z) => `<div class="adm-zone" style="left:${z.x}%;top:${z.y}%;width:${z.km * 30}px;height:${z.km * 30}px;${z.id === hl ? 'border-style:solid;border-width:3px' : ''}"><span>${esc(zName(z.name))}</span></div>`).join('')}<span class="maplabel">${L('Zones (prototype map)', 'ವಲಯಗಳು (ಮಾದರಿ ನಕ್ಷೆ)')}</span></div>`;
+    return `<div class="mapbox adm-mapw" style="min-height:260px"><div class="road" style="left:0;right:0;top:46%;height:12px"></div><div class="road" style="top:0;bottom:0;left:38%;width:10px"></div><div class="road" style="top:0;bottom:0;left:72%;width:7px;transform:skewX(-12deg)"></div>${zs.map((z) => `<div class="adm-zone" style="left:${z.x}%;top:${z.y}%;width:${Math.min(z.km, 8) * 30}px;height:${Math.min(z.km, 8) * 30}px;${z.id === hl ? 'border-style:solid;border-width:3px' : ''}"><span>${esc(zName(z.name))}</span></div>`).join('')}<span class="maplabel">${L('Zones (prototype map)', 'ವಲಯಗಳು (ಮಾದರಿ ನಕ್ಷೆ)')}</span></div>`;
   }
   SCR({
     id: 'admin/zones', order: 60, flow: 'F-O04', features: ['F-O04'], title: ['Delivery zones and fees', 'ಡೆಲಿವರಿ ವಲಯ ಮತ್ತು ಶುಲ್ಕ'], tab: 'zones',
@@ -943,7 +1002,8 @@
       if (s === 'loading') return page(ctx, { ...base, body: loadingBody('table', 4) });
       if (s === 'error') return page(ctx, { ...base, body: errBody(['zones', 'ವಲಯಗಳನ್ನು']) });
       const inv = s === 'invalid';
-      const zs = s === 'saved' || s === 'check' || s === 'edges' ? ZONES : s === 'empty' ? [] : ZONES.slice(1);
+      const nz = s === 'saved' && ctx.q.zn ? (() => { const kor = ctx.q.zn.trim().toLowerCase() === 'koramangala'; return { id: kor ? 'ZON-001' : 'ZON-005', name: ctx.q.zn.trim(), lat: +ctx.q.zlat, lng: +ctx.q.zlng, km: +ctx.q.zkm, fee: +ctx.q.zfee, x: kor ? 38 : 84, y: kor ? 55 : 46, sample: kor ? 'ADR-001' : '' }; })() : null;
+      const zs = nz ? ZONES.slice(1).concat([nz]) : s === 'saved' || s === 'check' || s === 'edges' ? ZONES : s === 'empty' ? [] : ZONES.slice(1);
       const v = inv ? { name: '', lat: '45.1', lng: '77.6245', km: '0', fee: '-10' } : s === 'saved' ? { name: '', lat: '', lng: '', km: '', fee: '30' } : { name: 'Koramangala', lat: '12.9352', lng: '77.6245', km: '4', fee: '30' };
       const form = `<form data-validate="manual" data-zone-form class="stack" style="--g:12px">${P.errSummary()}
         ${P.field({ name: 'zname', label: L('Zone name', 'ವಲಯದ ಹೆಸರು'), required: true, value: v.name, maxlength: 40, error: inv ? L('Enter the zone name', 'ವಲಯದ ಹೆಸರು ನಮೂದಿಸಿ') : '', tc: inv ? 'TC-640' : null, msgs: { required: ['Enter the zone name', 'ವಲಯದ ಹೆಸರು ನಮೂದಿಸಿ'] } })}
@@ -953,14 +1013,14 @@
         ${P.field({ name: 'zfee', type: 'number', step: 1, inputmode: 'numeric', label: L('Delivery fee (₹)', 'ಡೆಲಿವರಿ ಶುಲ್ಕ (₹)'), required: true, min: 0, value: v.fee, error: inv ? L('Fee cannot be negative', 'ಶುಲ್ಕ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು') : '', tc: inv ? ['TC-200', 'TC-638'] : null, msgs: { required: ['Enter the fee (0 for free delivery)', 'ಶುಲ್ಕ ನಮೂದಿಸಿ (ಉಚಿತಕ್ಕೆ 0)'], min: ['Fee cannot be negative', 'ಶುಲ್ಕ ಋಣಾತ್ಮಕವಾಗಿರಬಾರದು'], step: ['Whole rupees only', 'ಪೂರ್ಣ ರೂಪಾಯಿ ಮಾತ್ರ'], type: ['Whole rupees only', 'ಪೂರ್ಣ ರೂಪಾಯಿ ಮಾತ್ರ'] } })}</div>
         <div class="small" data-zone-warn aria-live="polite"></div>
         ${P.btn(L('Save zone', 'ವಲಯ ಉಳಿಸಿ'), { type: 'submit', icon: 'check', block: true })}</form>`;
-      const rows = zs.map((z) => { const a = P.address(z.sample); return {
+      const rows = zs.map((z) => { const a = z.sample ? P.address(z.sample) : null, noS = `<span class="small muted">${L('New zone: no sample address yet', 'ಹೊಸ ವಲಯ: ಇನ್ನೂ ಮಾದರಿ ವಿಳಾಸ ಇಲ್ಲ')}</span>`; return {
         tc: s === 'normal' || s === 'saved' ? 'TC-635' : null,
-        cells: [`<b>${esc(zName(z.name))}</b><div class="small muted">${z.id}</div>`, `<span class="num small">${z.lat}, ${z.lng}</span>`, `<span class="num">${z.km} km</span>`, `<b class="num">${P.money(z.fee)}</b>`, `<span class="small adm-good">${ic('circle-check')}<span>${esc(a.street)} (${z.sample}): ${L('inside, fee', 'ಒಳಗೆ, ಶುಲ್ಕ')} ${P.money(z.fee)}</span></span>`],
-        m: `<div class="grow stack" style="--g:4px"><div class="row between"><b>${esc(zName(z.name))}</b><b class="num">${P.money(z.fee)}</b></div><div class="small muted">${z.id} · ${z.km} km · ${z.lat}, ${z.lng}</div><span class="small adm-good">${ic('circle-check')}<span>${z.sample}: ${L('inside, fee', 'ಒಳಗೆ, ಶುಲ್ಕ')} ${P.money(z.fee)}</span></span></div>` }; });
+        cells: [`<b>${esc(zName(z.name))}</b><div class="small muted">${z.id}</div>`, `<span class="num small">${z.lat}, ${z.lng}</span>`, `<span class="num">${z.km} km</span>`, `<b class="num">${P.money(z.fee)}</b>`, (a ? `<span class="small adm-good">${ic('circle-check')}<span>${esc(a.street)} (${z.sample}): ${L('inside, fee', 'ಒಳಗೆ, ಶುಲ್ಕ')} ${P.money(z.fee)}</span></span>` : noS)],
+        m: `<div class="grow stack" style="--g:4px"><div class="row between"><b>${esc(zName(z.name))}</b><b class="num">${P.money(z.fee)}</b></div><div class="small muted">${z.id} · ${z.km} km · ${z.lat}, ${z.lng}</div>${a ? `<span class="small adm-good">${ic('circle-check')}<span>${z.sample}: ${L('inside, fee', 'ಒಳಗೆ, ಶುಲ್ಕ')} ${P.money(z.fee)}</span></span>` : noS}</div>` }; });
       const cols = [{ h: L('Zone', 'ವಲಯ') }, { h: L('Centre', 'ಕೇಂದ್ರ'), cls: 'adm-wonly' }, { h: L('Radius', 'ತ್ರಿಜ್ಯ') }, { h: L('Fee', 'ಶುಲ್ಕ'), cls: 'num' }, { h: L('Sample address', 'ಮಾದರಿ ವಿಳಾಸ') }];
-      const listBox = zs.length ? `${tbl(ctx, cols, rows)}${zoneMap(zs, s === 'saved' ? 'ZON-001' : '')}` : P.ui.empty({ icon: 'map', title: L('No delivery zones yet', 'ಇನ್ನೂ ಡೆಲಿವರಿ ವಲಯ ಇಲ್ಲ'), body: L('Until a zone exists, no address can order. Create the first zone on the right.', 'ವಲಯ ಇರುವವರೆಗೆ ಯಾವ ವಿಳಾಸವೂ ಆರ್ಡರ್ ಮಾಡಲಾಗದು. ಮೊದಲ ವಲಯ ರಚಿಸಿ.') });
+      const listBox = zs.length ? `${tbl(ctx, cols, rows)}${zoneMap(zs, s === 'saved' ? (nz ? nz.id : 'ZON-001') : '')}` : P.ui.empty({ icon: 'map', title: L('No delivery zones yet', 'ಇನ್ನೂ ಡೆಲಿವರಿ ವಲಯ ಇಲ್ಲ'), body: L('Until a zone exists, no address can order. Create the first zone on the right.', 'ವಲಯ ಇರುವವರೆಗೆ ಯಾವ ವಿಳಾಸವೂ ಆರ್ಡರ್ ಮಾಡಲಾಗದು. ಮೊದಲ ವಲಯ ರಚಿಸಿ.') });
       let top = '', lists = '';
-      if (s === 'saved') top = P.banner('ok', `<b>${L('Koramangala zone created (ZON-001)', 'ಕೋರಮಂಗಲ ವಲಯ ರಚಿಸಲಾಗಿದೆ (ZON-001)')}</b><br>${L('Addresses within 4 km of the centre can order now; the delivery fee is ₹30.', 'ಕೇಂದ್ರದಿಂದ 4 km ಒಳಗಿನ ವಿಳಾಸಗಳು ಈಗ ಆರ್ಡರ್ ಮಾಡಬಹುದು; ಡೆಲಿವರಿ ಶುಲ್ಕ ₹30.')}`, { tc: 'TC-198' });
+      if (s === 'saved') { const z = nz || ZONES[0]; top = P.banner('ok', `<b>${esc(L(`${z.name} zone created (${z.id})`, `${zName(z.name)} ವಲಯ ರಚಿಸಲಾಗಿದೆ (${z.id})`))}</b><br>${L(`Addresses within ${z.km} km of the centre can order now; ${z.fee > 0 ? `the delivery fee is ${P.money(z.fee)}` : 'delivery is free'}.`, `ಕೇಂದ್ರದಿಂದ ${z.km} km ಒಳಗಿನ ವಿಳಾಸಗಳು ಈಗ ಆರ್ಡರ್ ಮಾಡಬಹುದು; ${z.fee > 0 ? `ಡೆಲಿವರಿ ಶುಲ್ಕ ${P.money(z.fee)}` : 'ಡೆಲಿವರಿ ಉಚಿತ'}.`)}`, { tc: 'TC-198' }); }
       if (inv) lists = refusals(L('Every zone refused, and the message shown', 'ತಿರಸ್ಕರಿಸಿದ ವಲಯಗಳು ಮತ್ತು ಸಂದೇಶ'), [
         ['TC-640', L('Zone with no name', 'ಹೆಸರಿಲ್ಲದ ವಲಯ'), L('Refused: name required', 'ತಿರಸ್ಕೃತ: ಹೆಸರು ಕಡ್ಡಾಯ'), 'ZON-011'],
         [['TC-199', 'TC-637'], L('Tiny zone, radius 0 km', 'Tiny zone, ತ್ರಿಜ್ಯ 0 km'), L('Refused: radius must be above 0', 'ತಿರಸ್ಕೃತ: ತ್ರಿಜ್ಯ 0 ಗಿಂತ ಹೆಚ್ಚು'), 'ZON-008'],
@@ -983,10 +1043,11 @@
     },
     mount(root) {
       const f = root.querySelector('[data-zone-form]'); if (!f) return;
-      const km = f.querySelector('[name=zkm]'), w = f.querySelector('[data-zone-warn]');
+      const km = f.querySelector('[name=zkm]'), w = f.querySelector('[data-zone-warn]'), zn = f.querySelector('[name=zname]');
       const sync = () => { w.innerHTML = +km.value > 15 ? `<span class="adm-warn">${ic('triangle-alert')}<span>${L('Large zone: check riders can cover it (maximum radius to confirm)', 'ದೊಡ್ಡ ವಲಯ: ರೈಡರ್‌ಗಳು ತಲುಪಬಹುದೇ ಪರಿಶೀಲಿಸಿ (ಗರಿಷ್ಠ ತ್ರಿಜ್ಯ ದೃಢೀಕರಿಸಬೇಕು)')}</span></span>` : ''; };
-      f.addEventListener('input', sync, true); sync();
-      P.validate(f, () => P.setQ({ state: 'saved' }));
+      const dup = () => zn.setCustomValidity(ZONES.slice(1).some((z) => z.name.toLowerCase() === zn.value.trim().toLowerCase()) ? L('A zone with this name already exists', 'ಈ ಹೆಸರಿನ ವಲಯ ಈಗಾಗಲೇ ಇದೆ') : '');
+      f.addEventListener('input', sync, true); f.addEventListener('input', dup, true); sync(); dup();
+      P.validate(f, (d) => P.setQ({ state: 'saved', zn: d.zname.trim(), zlat: d.zlat, zlng: d.zlng, zkm: d.zkm, zfee: d.zfee }));
     },
   });
 
@@ -1144,6 +1205,7 @@
   }
   const sTag = (st) => (st === 'paid' ? P.tag(L('Paid', 'ಪಾವತಿಯಾಗಿದೆ'), 'ok', 'circle-check') : P.tag(L('Pending', 'ಬಾಕಿ'), 'warn', 'hourglass'));
   const WEEK_L = () => L('7–13 Dec 2026 (Mon to Sun)', '7–13 ಡಿಸೆಂ 2026 (ಸೋಮ–ಭಾನು)');
+  const rangeL = (a, b) => (a === WEEK[0] && b === WEEK[1] ? WEEK_L() : `${dmy(a)} – ${dmy(b)}`);
   SCR({
     id: 'admin/settlements', order: 80, flow: 'F-O08', features: ['F-O08'], title: ['Weekly settlements', 'ವಾರದ ಸೆಟಲ್‌ಮೆಂಟ್'], tab: 'settlements', next: ['admin/settlement'],
     states: [
@@ -1158,33 +1220,35 @@
       const s = ctx.state;
       const base = { title: L('Weekly settlements', 'ವಾರದ ಸೆಟಲ್‌ಮೆಂಟ್'), sub: L('Payable = delivered cash items less refunds on cash orders', 'ಪಾವತಿಸಬೇಕಾದದ್ದು = ತಲುಪಿದ ನಗದು ಐಟಂಗಳು ಮೈನಸ್ ನಗದು ಆರ್ಡರ್ ಮರುಪಾವತಿ'), tab: 'settlements' };
       const inv = s === 'invalid';
-      const range = `<form data-validate="manual" data-week class="row wrap top" style="--g:10px;align-items:flex-end">${P.field({ name: 'wfrom', type: 'date', label: L('Week start', 'ವಾರದ ಆರಂಭ'), required: true, value: inv ? '2026-12-07' : s === 'empty' ? '2026-12-21' : WEEK[0], msgs: { required: ['Enter the week start', 'ವಾರದ ಆರಂಭ ನಮೂದಿಸಿ'] } })}${P.field({ name: 'wto', type: 'date', label: L('Week end', 'ವಾರದ ಕೊನೆ'), required: true, value: inv ? '2026-12-06' : s === 'empty' ? '2026-12-27' : WEEK[1], error: inv ? L('Week end is before the start', 'ವಾರದ ಕೊನೆ ಆರಂಭಕ್ಕಿಂತ ಮುಂಚೆ ಇದೆ') : '', tc: inv ? 'TC-666' : null, msgs: { required: ['Enter the week end', 'ವಾರದ ಕೊನೆ ನಮೂದಿಸಿ'] } })}${P.btn(L('Show', 'ತೋರಿಸಿ'), { type: 'submit', kind: 'secondary', icon: 'calendar-range' })}</form>`;
+      const from = ctx.q.from || WEEK[0], to = ctx.q.to || WEEK[1];
+      const range = `<form data-validate="manual" data-week class="row wrap top" style="--g:10px;align-items:flex-end">${P.field({ name: 'wfrom', type: 'date', label: L('Week start', 'ವಾರದ ಆರಂಭ'), required: true, value: inv ? '2026-12-07' : s === 'empty' ? '2026-12-21' : from, msgs: { required: ['Enter the week start', 'ವಾರದ ಆರಂಭ ನಮೂದಿಸಿ'] } })}${P.field({ name: 'wto', type: 'date', label: L('Week end', 'ವಾರದ ಕೊನೆ'), required: true, value: inv ? '2026-12-06' : s === 'empty' ? '2026-12-27' : to, error: inv ? L('Week end is before the start', 'ವಾರದ ಕೊನೆ ಆರಂಭಕ್ಕಿಂತ ಮುಂಚೆ ಇದೆ') : '', tc: inv ? 'TC-666' : null, msgs: { required: ['Enter the week end', 'ವಾರದ ಕೊನೆ ನಮೂದಿಸಿ'] } })}${P.btn(L('Show', 'ತೋರಿಸಿ'), { type: 'submit', kind: 'secondary', icon: 'calendar-range' })}</form>`;
       if (s === 'loading') return page(ctx, { ...base, body: range + loadingBody('table', 8) });
       if (s === 'error') return page(ctx, { ...base, body: range + errBody(['settlements', 'ಸೆಟಲ್‌ಮೆಂಟ್']) });
       if (s === 'empty') return page(ctx, { ...base, body: range + P.ui.empty({ icon: 'landmark', title: L('No delivered orders in 21–27 Dec yet', '21–27 ಡಿಸೆಂನಲ್ಲಿ ಇನ್ನೂ ತಲುಪಿದ ಆರ್ಡರ್ ಇಲ್ಲ'), body: L('Statements are made for every active restaurant at the end of the week; until then each shows ₹0.', 'ವಾರದ ಕೊನೆಗೆ ಪ್ರತಿ ಸಕ್ರಿಯ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಹೇಳಿಕೆ; ಅಲ್ಲಿಯವರೆಗೆ ₹0.') }) });
       if (inv) return page(ctx, { ...base, body: range + refusals(L('Refused', 'ತಿರಸ್ಕೃತ'), [['TC-666', L('Romansiah, week 2026-12-07 to 2026-12-06', 'ರೊಮಾನ್ಸಿಯಾ, ವಾರ 2026-12-07 ರಿಂದ 2026-12-06'), L('Refused: week end before start', 'ತಿರಸ್ಕೃತ: ವಾರದ ಕೊನೆ ಆರಂಭಕ್ಕಿಂತ ಮುಂಚೆ'), 'STL-013']]) });
+      if (ctx.q.from && !D.orders.some((o) => o.status === 'delivered' && o.placedAt.slice(0, 10) >= from && o.placedAt.slice(0, 10) <= to)) return page(ctx, { ...base, body: range + P.ui.empty({ icon: 'landmark', title: L(`No delivered orders in ${rangeL(from, to)}`, `${rangeL(from, to)} ರಲ್ಲಿ ತಲುಪಿದ ಆರ್ಡರ್ ಇಲ್ಲ`), body: L('Statements are made for every active restaurant at the end of the week; until then each shows ₹0.', 'ವಾರದ ಕೊನೆಗೆ ಪ್ರತಿ ಸಕ್ರಿಯ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಹೇಳಿಕೆ; ಅಲ್ಲಿಯವರೆಗೆ ₹0.') }) });
       const keys = D.kitchens.filter((k) => k.status !== 'pending').map((k) => k.key);
-      const rows = keys.map((k) => { const x = stmt(k); return {
-        href: ctx.href('admin/settlement', { k }), tc: 'TC-664',
+      const rows = keys.map((k) => { const x = stmt(k, from, to); return {
+        href: ctx.href('admin/settlement', ctx.q.from ? { k, from, to } : { k }), tc: 'TC-664',
         cells: [`<b>${esc(kName(k))}</b>${K(k).status === 'suspended' ? `<div>${P.tag(L('Suspended', 'ಅಮಾನತು'), 'bad')}</div>` : ''}`, `<span class="num">${x.del.length}</span>`, `<span class="num">${P.money(x.cash)}</span>`, `<span class="num">${P.money(x.upi)}</span>`, `<span class="num">${P.money(x.refunds)}</span>`, `<b class="num">${P.money(x.pay)}</b>`, sTag(x.status)],
         m: `<div class="grow stack" style="--g:4px"><div class="row between" style="--g:8px"><b>${esc(kName(k))}</b>${sTag(x.status)}</div><div class="small muted">${L(`${x.del.length} delivered · cash ${P.money(x.cash)} · UPI ${P.money(x.upi)}`, `${x.del.length} ತಲುಪಿದೆ · ನಗದು ${P.money(x.cash)} · UPI ${P.money(x.upi)}`)}</div><div class="row between small"><span>${L('Payable', 'ಪಾವತಿಸಬೇಕು')}</span><b class="num">${P.money(x.pay)}</b></div></div>` }; });
       const cols = [{ h: L('Restaurant', 'ರೆಸ್ಟೋರೆಂಟ್') }, { h: L('Delivered', 'ತಲುಪಿದೆ'), cls: 'num' }, { h: L('Cash items', 'ನಗದು ಐಟಂ'), cls: 'num' }, { h: L('UPI items', 'UPI ಐಟಂ'), cls: 'num adm-wonly' }, { h: L('Refunds (cash)', 'ಮರುಪಾವತಿ (ನಗದು)'), cls: 'num adm-wonly' }, { h: L('Payable', 'ಪಾವತಿಸಬೇಕು'), cls: 'num' }, { h: L('Status', 'ಸ್ಥಿತಿ') }];
-      const excl = D.orders.filter((o) => ['rejected', 'cancelled'].includes(o.status) && o.placedAt.slice(0, 10) >= WEEK[0] && o.placedAt.slice(0, 10) <= WEEK[1]);
-      const exclNote = `<div class="card flat pad small"${P.tcAttr('TC-227')}>${ic('circle-x', 'i-14')} <b>${L('Not included:', 'ಸೇರಿಸಿಲ್ಲ:')}</b> ${excl.map((o) => `#${o.no} ${esc(kName(o.kitchen))} (${esc(P.statusLabel(o.status))})`).join(', ')}. ${L('Rejected and cancelled orders never count.', 'ತಿರಸ್ಕೃತ ಮತ್ತು ರದ್ದಾದ ಆರ್ಡರ್‌ಗಳು ಎಣಿಕೆಯಾಗುವುದಿಲ್ಲ.')}</div>`;
+      const excl = D.orders.filter((o) => ['rejected', 'cancelled'].includes(o.status) && o.placedAt.slice(0, 10) >= from && o.placedAt.slice(0, 10) <= to);
+      const exclNote = `<div class="card flat pad small"${P.tcAttr('TC-227')}>${ic('circle-x', 'i-14')} <b>${L('Not included:', 'ಸೇರಿಸಿಲ್ಲ:')}</b> ${excl.map((o) => `#${o.no} ${esc(kName(o.kitchen))} (${esc(P.statusLabel(o.status))})`).join(', ') || L('none', 'ಯಾವುದೂ ಇಲ್ಲ')}. ${L('Rejected and cancelled orders never count.', 'ತಿರಸ್ಕೃತ ಮತ್ತು ರದ್ದಾದ ಆರ್ಡರ್‌ಗಳು ಎಣಿಕೆಯಾಗುವುದಿಲ್ಲ.')}</div>`;
       let lists = '';
       if (s === 'edges') lists = accepts(L('Statements that look unusual', 'ಅಸಾಮಾನ್ಯ ಹೇಳಿಕೆಗಳು'), [
         [['TC-668', 'TC-229'], L('Quick Bites Honnavar (suspended), 7–13 Dec', 'ಕ್ವಿಕ್ ಬೈಟ್ಸ್ (ಅಮಾನತು), 7–13 ಡಿಸೆಂ'), L('Statement still produced: 0 orders, payable ₹0', 'ಹೇಳಿಕೆ ತಯಾರಾಗುತ್ತದೆ: 0 ಆರ್ಡರ್, ₹0'), 'STL-010'],
         [['TC-669', 'TC-230'], L("Nagvekar's, 14–20 Dec: cash ₹0, UPI ₹1150, refunds ₹40", 'ನಾಗ್ವೇಕರ್ಸ್, 14–20 ಡಿಸೆಂ: ನಗದು ₹0, UPI ₹1150, ಮರುಪಾವತಿ ₹40'), toTC(L('Payable ₹-40: owed by the restaurant, carried to the next week', 'ಪಾವತಿ ₹-40: ರೆಸ್ಟೋರೆಂಟ್ ಬಾಕಿ, ಮುಂದಿನ ವಾರಕ್ಕೆ')), 'STL-011', 'warn'],
         ['TC-670', L('Romansiah, 28 Dec 2026 to 3 Jan 2027, order #1069 ₹950', 'ರೊಮಾನ್ಸಿಯಾ, 28 ಡಿಸೆಂ 2026–3 ಜನ 2027, #1069 ₹950'), L('One statement for the whole week across the year end: ₹950', 'ವರ್ಷಾಂತ್ಯ ದಾಟುವ ವಾರಕ್ಕೆ ಒಂದೇ ಹೇಳಿಕೆ: ₹950'), 'STL-015'],
         ['TC-232', L('Order placed Sun 13 Dec 23:59, delivered Mon 00:40', 'ಭಾನು 13 ಡಿಸೆಂ 23:59 ಆರ್ಡರ್, ಸೋಮ 00:40 ತಲುಪಿದೆ'), L('Counted in the week of the placed date: 7–13 Dec', 'ಆರ್ಡರ್ ದಿನಾಂಕದ ವಾರದಲ್ಲಿ: 7–13 ಡಿಸೆಂ'), '']]);
-      return page(ctx, { ...base, body: `${range}<div class="row between wrap" style="--g:8px"><h2 class="section-title">${esc(WEEK_L())}</h2><span class="small muted"${P.tcAttr(s === 'normal' ? 'TC-664' : null)}>${L('Matches the Orders tab for the same week', 'ಅದೇ ವಾರದ ಆರ್ಡರ್ ಪಟ್ಟಿಗೆ ಹೊಂದುತ್ತದೆ')}</span></div>${lists}${tbl(ctx, cols, rows)}${exclNote}` });
+      return page(ctx, { ...base, body: `${range}<div class="row between wrap" style="--g:8px"><h2 class="section-title">${esc(rangeL(from, to))}</h2><span class="small muted"${P.tcAttr(s === 'normal' ? 'TC-664' : null)}>${L('Matches the Orders tab for the same week', 'ಅದೇ ವಾರದ ಆರ್ಡರ್ ಪಟ್ಟಿಗೆ ಹೊಂದುತ್ತದೆ')}</span></div>${lists}${tbl(ctx, cols, rows)}${exclNote}` });
     },
     mount(root) {
       const f = root.querySelector('[data-week]'); if (!f) return;
       const a = f.querySelector('[name=wfrom]'), b = f.querySelector('[name=wto]');
       const sync = () => b.setCustomValidity(a.value && b.value && b.value < a.value ? L('Week end is before the start', 'ವಾರದ ಕೊನೆ ಆರಂಭಕ್ಕಿಂತ ಮುಂಚೆ ಇದೆ') : '');
       f.addEventListener('input', sync, true); f.addEventListener('change', sync, true); sync();
-      P.validate(f, () => P.setQ({ state: 'normal' }));
+      P.validate(f, (d) => P.setQ({ state: 'normal', from: d.wfrom, to: d.wto }));
     },
   });
 
@@ -1202,14 +1266,14 @@
     render(ctx) {
       const s = ctx.state;
       const key = ctx.q.k || (s === 'already' || s === 'locked' ? 'prameela' : 'babas-cafe');
-      const x = stmt(key), back = ctx.href('admin/settlements');
+      const from = ctx.q.from || WEEK[0], to = ctx.q.to || WEEK[1], x = stmt(key, from, to), back = ctx.href('admin/settlements', ctx.q.from ? { from, to } : {});
       const paidNow = s === 'paid';
       const status = paidNow ? 'paid' : x.status;
-      const base = { title: kName(key), sub: WEEK_L(), back, tab: 'settlements' };
+      const base = { title: kName(key), sub: rangeL(from, to), back, tab: 'settlements' };
       if (s === 'loading') return page(ctx, { ...base, body: P.ui.loading('detail', 2) });
       if (s === 'error') return page(ctx, { ...base, body: errBody(['this statement', 'ಈ ಹೇಳಿಕೆ']) });
       let top = '';
-      if (paidNow) top = P.banner('ok', `<b>${L(`Week marked Paid: ${P.money(x.pay)}`, `ವಾರ ಪಾವತಿ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ: ${P.money(x.pay)}`)}</b><br>${L('Paid on 16 Dec 2026, bank reference HDFC0000123456. Amount = delivered cash orders less refunds. The restaurant sees it under Payouts.', '16 ಡಿಸೆಂ 2026 ರಂದು ಪಾವತಿ, ಬ್ಯಾಂಕ್ ಉಲ್ಲೇಖ HDFC0000123456. ಮೊತ್ತ = ತಲುಪಿದ ನಗದು ಆರ್ಡರ್ ಮೈನಸ್ ಮರುಪಾವತಿ. ರೆಸ್ಟೋರೆಂಟ್ “ಪಾವತಿ” ಯಲ್ಲಿ ನೋಡುತ್ತದೆ.')}`, { tc: 'TC-226' });
+      if (paidNow) { const pd = dmy(ctx.q.pd || '2026-12-16'), pr = ctx.q.pr || 'HDFC0000123456'; top = P.banner('ok', `<b>${L(`Week marked Paid: ${P.money(x.pay)}`, `ವಾರ ಪಾವತಿ ಎಂದು ಗುರುತಿಸಲಾಗಿದೆ: ${P.money(x.pay)}`)}</b><br>${esc(L(`Paid on ${pd}, bank reference ${pr}. Amount = delivered cash orders less refunds. The restaurant sees it under Payouts.`, `${pd} ರಂದು ಪಾವತಿ, ಬ್ಯಾಂಕ್ ಉಲ್ಲೇಖ ${pr}. ಮೊತ್ತ = ತಲುಪಿದ ನಗದು ಆರ್ಡರ್ ಮೈನಸ್ ಮರುಪಾವತಿ. ರೆಸ್ಟೋರೆಂಟ್ “ಪಾವತಿ” ಯಲ್ಲಿ ನೋಡುತ್ತದೆ.`))}`, { tc: 'TC-226' }); }
       if (s === 'already') top = P.banner('err', `<b>${L('This week is already paid', 'ಈ ವಾರ ಈಗಾಗಲೇ ಪಾವತಿಯಾಗಿದೆ')}</b><br>${L('Prameela 7–13 Dec was marked Paid on 15 Dec 2026. Marking it paid again is refused (STL-012 duplicates STL-002).', 'ಪ್ರಮೀಳಾ 7–13 ಡಿಸೆಂ ವಾರ 15 ಡಿಸೆಂ 2026 ರಂದು ಪಾವತಿಯಾಗಿದೆ. ಮತ್ತೆ ಪಾವತಿ ಗುರುತು ತಿರಸ್ಕೃತ (STL-012).')}`, { tc: ['TC-228', 'TC-665'], icon: 'ban' });
       if (s === 'locked') top = P.banner('warn', `<b>${L('Paid weeks cannot be changed', 'ಪಾವತಿಯಾದ ವಾರ ಬದಲಿಸಲಾಗದು')}</b><br>${L('Refund ₹60 on #1002 (CMP-016) came after this week was paid. It is not added here; it is taken from the next week, 14–20 Dec.', '#1002 ಮೇಲಿನ ₹60 ಮರುಪಾವತಿ (CMP-016) ವಾರ ಪಾವತಿಯ ನಂತರ ಬಂತು. ಇಲ್ಲಿ ಸೇರಿಸುವುದಿಲ್ಲ; ಮುಂದಿನ ವಾರ 14–20 ಡಿಸೆಂನಿಂದ ಕಡಿತ.')}`, { tc: ['TC-231', 'TC-661'], icon: 'lock' });
       const summary = sec(L('Statement', 'ಹೇಳಿಕೆ'), `<div class="row wrap" style="--g:8px">${sTag(status)}</div>${kv([[L('Delivered orders', 'ತಲುಪಿದ ಆರ್ಡರ್'), String(x.del.length)], [L('Cash items', 'ನಗದು ಐಟಂ'), P.money(x.cash)], [L('UPI items (paid to the platform)', 'UPI ಐಟಂ (ವೇದಿಕೆಗೆ ಪಾವತಿ)'), P.money(x.upi)], [L('Refunds on cash orders', 'ನಗದು ಆರ್ಡರ್ ಮರುಪಾವತಿ'), '− ' + P.money(x.refunds)]])}<hr class="hr"><div class="adm-total big"><span>${L('Payable to restaurant', 'ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಪಾವತಿ')}</span><span class="num">${P.money(x.pay)}</span></div>${status === 'paid' && !paidNow ? `<p class="small muted">${L('Paid on 15 Dec 2026 · ref ICIC0000987654', '15 ಡಿಸೆಂ 2026 ರಂದು ಪಾವತಿ · ಉಲ್ಲೇಖ ICIC0000987654')}</p>` : ''}`);
@@ -1217,12 +1281,19 @@
       const orders = sec(L('Orders this week', 'ಈ ವಾರದ ಆರ್ಡರ್‌ಗಳು'), ordRows.length ? tbl(ctx, [{ h: L('Order', 'ಆರ್ಡರ್') }, { h: L('Placed', 'ಸಮಯ') }, { h: L('Status', 'ಸ್ಥಿತಿ') }, { h: L('Payment', 'ಪಾವತಿ') }, { h: L('Items', 'ಐಟಂ'), cls: 'num' }, { h: '' }], ordRows) : `<p class="muted small">${L('No orders this week; the statement shows ₹0.', 'ಈ ವಾರ ಆರ್ಡರ್ ಇಲ್ಲ; ಹೇಳಿಕೆ ₹0.')}</p>`);
       const inv = s === 'invalid';
       const form = status === 'paid' ? `${P.btn(L('Mark paid', 'ಪಾವತಿ ಎಂದು ಗುರುತಿಸಿ'), { disabled: true, icon: 'lock', block: true })}${s === 'locked' ? `<p class="small muted mt-2">${L('Next week (14–20 Dec): ₹60 deducted for CMP-016.', 'ಮುಂದಿನ ವಾರ (14–20 ಡಿಸೆಂ): CMP-016 ಗೆ ₹60 ಕಡಿತ.')}</p>` : ''}`
-        : `<form data-validate data-success="paid" class="stack" style="--g:12px">${P.errSummary()}
+        : `<form data-validate="manual" data-pay-form class="stack" style="--g:12px">${P.errSummary()}
           ${P.field({ name: 'pstatus', type: 'select', label: L('Status', 'ಸ್ಥಿತಿ'), required: true, value: 'paid', options: [['pending', L('Pending', 'ಬಾಕಿ')], ['paid', L('Paid', 'ಪಾವತಿಯಾಗಿದೆ')]] })}
           ${P.field({ name: 'pdate', type: 'date', label: L('Paid on', 'ಪಾವತಿ ದಿನಾಂಕ'), required: true, max: '2026-12-17', value: inv ? '' : '2026-12-16', error: inv ? L('Paid date required', 'ಪಾವತಿ ದಿನಾಂಕ ಕಡ್ಡಾಯ') : '', tc: inv ? 'TC-667' : null, msgs: { required: ['Paid date required', 'ಪಾವತಿ ದಿನಾಂಕ ಕಡ್ಡಾಯ'], max: ['The paid date cannot be in the future', 'ಪಾವತಿ ದಿನಾಂಕ ಭವಿಷ್ಯದಲ್ಲಿರಬಾರದು'] } })}
           ${P.field({ name: 'pref', label: L('Bank reference', 'ಬ್ಯಾಂಕ್ ಉಲ್ಲೇಖ'), required: true, value: inv ? 'HDFC0000123456' : 'HDFC0000123456', pattern: '[A-Za-z0-9]{8,22}', msgs: { required: ['Enter the bank reference', 'ಬ್ಯಾಂಕ್ ಉಲ್ಲೇಖ ನಮೂದಿಸಿ'], pattern: ['8 to 22 letters or digits', '8 ರಿಂದ 22 ಅಕ್ಷರ ಅಥವಾ ಅಂಕಿ'] } })}
           ${P.btn(L('Save', 'ಉಳಿಸಿ'), { type: 'submit', icon: 'check', block: true })}</form>`;
       return page(ctx, { ...base, body: `${top}<div class="adm-split"><div class="stack" style="--g:16px">${summary}${orders}</div>${sec(L('Payment', 'ಪಾವತಿ'), form)}</div>` });
+    },
+    mount(root) {
+      const f = root.querySelector('[data-pay-form]'); if (!f) return;
+      P.validate(f, (d) => {
+        if (d.pstatus === 'paid') { P.setQ({ state: 'paid', pd: d.pdate, pr: d.pref.trim() }); return; }
+        f.querySelector('.toast')?.remove(); f.insertAdjacentHTML('beforeend', P.ui.toast(L('Saved: the week stays Pending', 'ಉಳಿಸಲಾಗಿದೆ: ವಾರ ಬಾಕಿಯಾಗಿಯೇ ಇದೆ')));
+      });
     },
   });
 
@@ -1230,6 +1301,7 @@
      Customers: list, search, block / unblock (F-O09)
      ====================================================================== */
   const nOrders = (id) => D.orders.filter((o) => o.customer === id);
+  const openOf = (id) => D.orders.find((o) => o.customer === id && (o.status === 'placed' || ACTIVE.includes(o.status)));
   SCR({
     id: 'admin/customers', order: 90, flow: 'F-O09', features: ['F-O09'], title: ['Customers', 'ಗ್ರಾಹಕರು'], tab: 'customers',
     states: [
@@ -1249,26 +1321,29 @@
       if (s === 'loading') return page(ctx, { ...base, body: search + loadingBody('table', 8) });
       if (s === 'error') return page(ctx, { ...base, body: search + errBody(['customers', 'ಗ್ರಾಹಕರನ್ನು']) });
       if (s === 'empty') return page(ctx, { ...base, body: search + P.ui.empty({ icon: 'search-x', title: L('No customer matches “zzz”', '“zzz” ಗೆ ಹೊಂದುವ ಗ್ರಾಹಕರಿಲ್ಲ'), body: L('Try a name, a 10-digit phone number or an ID like CUS-004.', 'ಹೆಸರು, 10 ಅಂಕಿಯ ಫೋನ್ ಅಥವಾ CUS-004 ರೀತಿಯ ID ಪ್ರಯತ್ನಿಸಿ.'), action: P.btn(L('Clear search', 'ಹುಡುಕಾಟ ತೆರವು'), { kind: 'secondary', attrs: 'data-to-state="normal"' }) }) });
-      const blockedId = s === 'blocked' ? 'CUS-004' : '';
+      const blockedId = s === 'blocked' ? ctx.q.c || 'CUS-004' : '';
       const list = D.customers.filter((c) => !q || (c.name + c.phone + c.id).toLowerCase().includes(q));
       const st = (c) => (c.id === blockedId ? P.tag(L('Blocked', 'ನಿರ್ಬಂಧಿತ'), 'bad', 'ban') : P.tag(L('Active', 'ಸಕ್ರಿಯ'), 'ok'));
-      const act = (c) => (c.id === blockedId ? P.btn(L('Unblock', 'ನಿರ್ಬಂಧ ತೆಗೆಯಿರಿ'), { kind: 'secondary', icon: 'circle-play', attrs: 'data-to-state="normal"' }) : P.btn(L('Block', 'ನಿರ್ಬಂಧಿಸಿ'), { kind: 'ghost', icon: 'ban', attrs: 'data-to-state="block"' }));
+      const act = (c) => (c.id === blockedId ? P.btn(L('Unblock', 'ನಿರ್ಬಂಧ ತೆಗೆಯಿರಿ'), { kind: 'secondary', icon: 'circle-play', attrs: 'data-to-state="normal"' }) : P.btn(L('Block', 'ನಿರ್ಬಂಧಿಸಿ'), { kind: 'ghost', icon: 'ban', href: ctx.href('admin/customers', { state: 'block', c: c.id }) }));
       const rows = list.map((c) => { const os = nOrders(c.id); const last = os.map((o) => o.placedAt).sort().pop(); return {
         attrs: ` data-text="${esc((c.name + ' ' + c.phone + ' ' + c.id).toLowerCase())}"`,
         cells: [`<div class="row" style="--g:10px"><span class="avatar">${esc(ini(c.name))}</span><div><b>${esc(c.name)}</b><div class="small muted">${c.id}</div></div></div>`, `<span class="num">${esc(c.phone)}</span>`, `<span class="num">${os.length}</span>`, `<span class="num small">${last ? esc(dt(last)) : '-'}</span>`, st(c), act(c)],
         m: `<div class="grow stack" style="--g:4px"><div class="row between" style="--g:8px"><b>${esc(c.name)}</b>${st(c)}</div><div class="small muted">${c.id} · ${esc(c.phone)} · ${L(`${os.length} orders`, `${os.length} ಆರ್ಡರ್`)}</div><div>${act(c)}</div></div>` }; });
       const cols = [{ h: L('Customer', 'ಗ್ರಾಹಕ') }, { h: L('Phone', 'ಫೋನ್') }, { h: L('Orders', 'ಆರ್ಡರ್'), cls: 'num' }, { h: L('Last order', 'ಕೊನೆಯ ಆರ್ಡರ್'), cls: 'adm-wonly' }, { h: L('Status', 'ಸ್ಥಿತಿ') }, { h: '' }];
       let top = '', overlay = '';
-      if (s === 'blocked') top = `<div class="stack" style="--g:10px">${P.banner('ok', `<b>${L('Shobha Shetty (CUS-004) blocked', 'ಶೋಭಾ ಶೆಟ್ಟಿ (CUS-004) ನಿರ್ಬಂಧಿತ')}</b><br>${L('Reason: repeated fake cash orders. Logged with your name.', 'ಕಾರಣ: ಪದೇಪದೇ ನಕಲಿ ನಗದು ಆರ್ಡರ್. ನಿಮ್ಮ ಹೆಸರಿನೊಂದಿಗೆ ದಾಖಲು.')}`)}
-        <div class="card flat pad small"${P.tcAttr('TC-237')}><b>${L('If she tries to order:', 'ಅವರು ಆರ್ಡರ್ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಿದರೆ:')}</b> ${L('refused with “Your account is on hold. Please call Honnavar support.”', '“ನಿಮ್ಮ ಖಾತೆ ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಹೊನ್ನಾವರ ಸಹಾಯವಾಣಿಗೆ ಕರೆ ಮಾಡಿ.” ಎಂದು ತಿರಸ್ಕೃತ')}</div>
-        <div class="card flat pad small"${P.tcAttr('TC-238')}><b>${L('Order on the way:', 'ದಾರಿಯಲ್ಲಿರುವ ಆರ್ಡರ್:')}</b> ${L('#1024 (BaBa’s Cafe, ready) still completes; blocking stops only new orders.', '#1024 (ಬಾಬಾಸ್ ಕೆಫೆ, ಸಿದ್ಧ) ಪೂರ್ಣಗೊಳ್ಳುತ್ತದೆ; ನಿರ್ಬಂಧ ಹೊಸ ಆರ್ಡರ್‌ಗಳನ್ನು ಮಾತ್ರ ತಡೆಯುತ್ತದೆ.')}</div></div>`;
-      if (s === 'block') overlay = P.ui.sheet(`<form data-validate data-success="blocked" class="stack" style="--g:14px"><h2 class="modal-h">${L('Block Shobha Shetty (CUS-004)?', 'ಶೋಭಾ ಶೆಟ್ಟಿ (CUS-004) ನಿರ್ಬಂಧಿಸಬೇಕೇ?')}</h2><p class="small muted">${L('She will not be able to place new orders. Her order on the way (#1024) still completes.', 'ಅವರು ಹೊಸ ಆರ್ಡರ್ ಮಾಡಲಾಗದು. ದಾರಿಯಲ್ಲಿರುವ #1024 ಪೂರ್ಣಗೊಳ್ಳುತ್ತದೆ.')}</p>${P.errSummary()}
-        ${P.field({ name: 'breason', type: 'textarea', rows: 3, label: L('Reason', 'ಕಾರಣ'), required: true, value: '', maxlength: 300, error: L('Enter a reason to block', 'ನಿರ್ಬಂಧಕ್ಕೆ ಕಾರಣ ನಮೂದಿಸಿ'), msgs: { required: ['Enter a reason to block', 'ನಿರ್ಬಂಧಕ್ಕೆ ಕಾರಣ ನಮೂದಿಸಿ'] } })}
+      const bc = cust(ctx.q.c || 'CUS-004'), bOn = openOf(bc.id);
+      if (s === 'blocked') { const why = ctx.q.why || L('repeated fake cash orders', 'ಪದೇಪದೇ ನಕಲಿ ನಗದು ಆರ್ಡರ್'); top = `<div class="stack" style="--g:10px">${P.banner('ok', `<b>${esc(L(`${bc.name} (${bc.id}) blocked`, `${bc.name} (${bc.id}) ನಿರ್ಬಂಧಿತ`))}</b><br>${esc(L(`Reason: ${why}. Logged with your name.`, `ಕಾರಣ: ${why}. ನಿಮ್ಮ ಹೆಸರಿನೊಂದಿಗೆ ದಾಖಲು.`))}`)}
+        <div class="card flat pad small"${P.tcAttr('TC-237')}><b>${esc(L(`If ${bc.name} tries to order:`, `${bc.name} ಆರ್ಡರ್ ಮಾಡಲು ಪ್ರಯತ್ನಿಸಿದರೆ:`))}</b> ${L('refused with “Your account is on hold. Please call Honnavar support.”', '“ನಿಮ್ಮ ಖಾತೆ ತಡೆಹಿಡಿಯಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಹೊನ್ನಾವರ ಸಹಾಯವಾಣಿಗೆ ಕರೆ ಮಾಡಿ.” ಎಂದು ತಿರಸ್ಕೃತ')}</div>
+        <div class="card flat pad small"${P.tcAttr('TC-238')}><b>${L('Order on the way:', 'ದಾರಿಯಲ್ಲಿರುವ ಆರ್ಡರ್:')}</b> ${bOn ? esc(L(`#${bOn.no} (${kName(bOn.kitchen)}, ${P.statusLabel(bOn.status).toLowerCase()}) still completes; blocking stops only new orders.`, `#${bOn.no} (${kName(bOn.kitchen)}, ${P.statusLabel(bOn.status)}) ಪೂರ್ಣಗೊಳ್ಳುತ್ತದೆ; ನಿರ್ಬಂಧ ಹೊಸ ಆರ್ಡರ್‌ಗಳನ್ನು ಮಾತ್ರ ತಡೆಯುತ್ತದೆ.`)) : L('none. Blocking stops new orders only.', 'ಯಾವುದೂ ಇಲ್ಲ. ನಿರ್ಬಂಧ ಹೊಸ ಆರ್ಡರ್‌ಗಳನ್ನು ಮಾತ್ರ ತಡೆಯುತ್ತದೆ.')}</div></div>`; }
+      if (s === 'block') overlay = P.ui.sheet(`<form data-validate="manual" data-block-form class="stack" style="--g:14px"><h2 class="modal-h">${esc(L(`Block ${bc.name} (${bc.id})?`, `${bc.name} (${bc.id}) ನಿರ್ಬಂಧಿಸಬೇಕೇ?`))}</h2><p class="small muted">${esc(L(`${bc.name} will not be able to place new orders.${bOn ? ` The order on the way (#${bOn.no}) still completes.` : ''}`, `ಅವರು ಹೊಸ ಆರ್ಡರ್ ಮಾಡಲಾಗದು.${bOn ? ` ದಾರಿಯಲ್ಲಿರುವ #${bOn.no} ಪೂರ್ಣಗೊಳ್ಳುತ್ತದೆ.` : ''}`))}</p>${P.errSummary()}
+        ${P.field({ name: 'breason', type: 'textarea', rows: 3, label: L('Reason', 'ಕಾರಣ'), required: true, value: '', maxlength: 300, error: ctx.q.c ? '' : L('Enter a reason to block', 'ನಿರ್ಬಂಧಕ್ಕೆ ಕಾರಣ ನಮೂದಿಸಿ'), msgs: { required: ['Enter a reason to block', 'ನಿರ್ಬಂಧಕ್ಕೆ ಕಾರಣ ನಮೂದಿಸಿ'] } })}
         <div class="row wrap" style="--g:8px;justify-content:flex-end">${P.btn(L('Cancel', 'ರದ್ದುಮಾಡಿ'), { kind: 'ghost', attrs: 'data-to-state="normal"' })}${P.btn(L('Block', 'ನಿರ್ಬಂಧಿಸಿ'), { kind: 'danger', type: 'submit', icon: 'ban' })}</div></form>`);
       return page(ctx, { ...base, body: `${top}${search}${tbl(ctx, cols, rows)}`, overlay });
     },
     mount(root) {
       const i = root.querySelector('[data-search]');
+      const bf = root.querySelector('[data-block-form]'); if (bf) P.validate(bf, (d) => P.setQ({ state: 'blocked', why: (d.breason || '').trim() }));
+      const df = root.querySelector('[data-del-form]'); if (df) P.validate(df, (d) => P.setQ({ state: 'deleted', why: (d.dreason || '').trim(), via: d.dvia }));
       i?.addEventListener('input', () => { const q = i.value.trim().toLowerCase(); root.querySelectorAll('[data-text]').forEach((r) => { r.style.display = !q || r.dataset.text.includes(q) ? '' : 'none'; }); });
     },
   });
@@ -1291,8 +1366,9 @@
       const s = ctx.state;
       const base = { title: L('Reports', 'ವರದಿಗಳು'), sub: L('Orders, delivery time, ratings and repeat customers', 'ಆರ್ಡರ್, ಡೆಲಿವರಿ ಸಮಯ, ರೇಟಿಂಗ್ ಮತ್ತು ಮರಳಿ ಬರುವ ಗ್ರಾಹಕರು'), tab: 'reports' };
       if (s === 'denied') return page(ctx, { ...base, noTabs: true, body: P.ui.denied({ title: L('Reports are for operators only', 'ವರದಿಗಳು ಆಪರೇಟರ್‌ಗಳಿಗೆ ಮಾತ್ರ'), body: L("Imran (9000000304, Romansiah) is signed in with a restaurant login. Opening Reports was refused; restaurants see their own daily orders and weekly payout in the Restaurant app.", 'ಇಮ್ರಾನ್ (9000000304, ರೊಮಾನ್ಸಿಯಾ) ರೆಸ್ಟೋರೆಂಟ್ ಲಾಗಿನ್‌ನಿಂದ ಸೈನ್ ಇನ್. ವರದಿ ತೆರೆಯುವುದು ತಿರಸ್ಕೃತ; ರೆಸ್ಟೋರೆಂಟ್‌ಗಳು ತಮ್ಮ ದೈನಂದಿನ ಆರ್ಡರ್ ಮತ್ತು ವಾರದ ಪಾವತಿಯನ್ನು ರೆಸ್ಟೋರೆಂಟ್ ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡುತ್ತವೆ.'), tc: 'TC-236', action: P.btn(L('Sign in as operator', 'ಆಪರೇಟರ್ ಆಗಿ ಸೈನ್ ಇನ್'), { href: ctx.href('admin/login'), icon: 'log-in' }) }) });
-      const inv = s === 'invalid', emp = s === 'empty';
-      const from = emp ? '2027-01-04' : '2026-12-07', to = inv ? '2026-12-01' : emp ? '2027-01-10' : '2026-12-13';
+      const inv = s === 'invalid';
+      const from = s === 'empty' ? '2027-01-04' : ctx.q.from || '2026-12-07', to = inv ? '2026-12-01' : s === 'empty' ? '2027-01-10' : ctx.q.to || '2026-12-13';
+      const emp = s === 'empty' || !D.orders.some((o) => o.placedAt.slice(0, 10) >= from && o.placedAt.slice(0, 10) <= to);
       const range = `<form data-validate="manual" data-range class="row wrap top" style="--g:10px;align-items:flex-end">${P.field({ name: 'rfrom', type: 'date', label: L('From', 'ಇಂದ'), required: true, value: from, msgs: { required: ['Enter the start date', 'ಆರಂಭ ದಿನಾಂಕ ನಮೂದಿಸಿ'] } })}${P.field({ name: 'rto', type: 'date', label: L('To', 'ವರೆಗೆ'), required: true, value: to, error: inv ? L('The end date cannot be before the start date', 'ಕೊನೆಯ ದಿನಾಂಕ ಆರಂಭಕ್ಕಿಂತ ಮುಂಚೆ ಇರಬಾರದು') : '', tc: inv ? 'TC-234' : null, msgs: { required: ['Enter the end date', 'ಕೊನೆಯ ದಿನಾಂಕ ನಮೂದಿಸಿ'] } })}${P.btn(L('Run report', 'ವರದಿ ನೋಡಿ'), { type: 'submit', kind: 'secondary', icon: 'chart-column' })}</form>`;
       if (s === 'loading') return page(ctx, { ...base, body: range + P.ui.loading('cards', 3) });
       if (s === 'error') return page(ctx, { ...base, body: range + errBody(['the report', 'ವರದಿ']) });
@@ -1319,7 +1395,7 @@
       const a = f.querySelector('[name=rfrom]'), b = f.querySelector('[name=rto]');
       const sync = () => b.setCustomValidity(a.value && b.value && b.value < a.value ? L('The end date cannot be before the start date', 'ಕೊನೆಯ ದಿನಾಂಕ ಆರಂಭಕ್ಕಿಂತ ಮುಂಚೆ ಇರಬಾರದು') : '');
       f.addEventListener('input', sync, true); f.addEventListener('change', sync, true); sync();
-      P.validate(f, (d) => P.setQ({ state: d.rfrom > '2026-12-17' ? 'empty' : 'normal' }));
+      P.validate(f, (d) => P.setQ({ state: 'normal', from: d.rfrom, to: d.rto }));
     },
   });
 
@@ -1363,10 +1439,10 @@
         ${row('lock', L('HTTPS only', 'HTTPS ಮಾತ್ರ'), L('All four apps and the server; a page opened with http:// is sent to https://', 'ನಾಲ್ಕೂ ಆ್ಯಪ್ ಮತ್ತು ಸರ್ವರ್; http:// ನಲ್ಲಿ ತೆರೆದ ಪುಟ https:// ಗೆ ಹೋಗುತ್ತದೆ'), P.tag(L('On', 'ಚಾಲೂ'), 'ok', 'check'), pr ? 'TC-708' : null)}
         ${row('shield-check', L('Encrypted at rest', 'ಸಂಗ್ರಹದಲ್ಲಿ ಗೂಢಲಿಪೀಕರಣ'), L('Database and daily backups, at the host (AES-256); checked 14 Dec 2026', 'ಡೇಟಾಬೇಸ್ ಮತ್ತು ದೈನಂದಿನ ಬ್ಯಾಕಪ್, ಹೋಸ್ಟ್‌ನಲ್ಲಿ (AES-256); 14 ಡಿಸೆಂ 2026 ರಂದು ಪರಿಶೀಲಿಸಲಾಗಿದೆ'), P.tag(L('On', 'ಚಾಲೂ'), 'ok', 'check'), pr ? 'TC-709' : null)}
         ${row('gauge', L('Request limits', 'ವಿನಂತಿ ಮಿತಿ'), L('30 order attempts a minute per account (to confirm); sign-in codes 3 per 15 minutes. Today: 1 account paused for a minute at 18:47', 'ಪ್ರತಿ ಖಾತೆಗೆ ನಿಮಿಷಕ್ಕೆ 30 ಆರ್ಡರ್ ಪ್ರಯತ್ನ (ದೃಢೀಕರಿಸಬೇಕು); ಸೈನ್ ಇನ್ ಕೋಡ್ 15 ನಿಮಿಷಕ್ಕೆ 3. ಇಂದು: 18:47 ಕ್ಕೆ 1 ಖಾತೆ ಒಂದು ನಿಮಿಷ ತಡೆಯಲಾಗಿದೆ'), P.tag(L('On', 'ಚಾಲೂ'), 'ok', 'check'), pr ? 'TC-711' : null)}</div>`);
-      const changes = [['19:20', 'Operations Admin', L('Order #1019: Accepted → Cancelled', 'ಆರ್ಡರ್ #1019: ಒಪ್ಪಿಕೊಂಡಿದೆ → ರದ್ದು'), L('Customer asked: ordered by mistake', 'ಗ್ರಾಹಕರ ವಿನಂತಿ: ತಪ್ಪಾಗಿ ಆರ್ಡರ್')],
-        ['19:05', 'Operations Admin', L('Refund recorded: order #1034, ₹760', 'ಮರುಪಾವತಿ ದಾಖಲು: ಆರ್ಡರ್ #1034, ₹760'), L('No rider available; UPI reference 450123987654', 'ರೈಡರ್ ಇಲ್ಲ; UPI ಉಲ್ಲೇಖ 450123987654')],
-        ['18:52', 'Operations Admin', L('Rider RDR-006: Active → Inactive', 'ರೈಡರ್ RDR-006: ಸಕ್ರಿಯ → ನಿಷ್ಕ್ರಿಯ'), L('Vehicle under repair this week', 'ಈ ವಾರ ವಾಹನ ದುರಸ್ತಿಯಲ್ಲಿದೆ')],
-        ['18:30', 'Operations Admin', L("Role: 9000000312 added as Ganesh Tiffin Room's sign-in", 'ಪಾತ್ರ: 9000000312 ಗಣೇಶ ಟಿಫಿನ್ ರೂಮ್ ಸೈನ್ ಇನ್ ಆಗಿ ಸೇರಿದೆ'), L('Restaurant verified', 'ರೆಸ್ಟೋರೆಂಟ್ ಪರಿಶೀಲಿಸಲಾಗಿದೆ')]];
+      const changes = [[L('16 Dec 18:52', '16 ಡಿಸೆಂ 18:52'), 'Operations Admin', L('Rider RDR-003 (Prakash Shet): Active → Inactive', 'ರೈಡರ್ RDR-003 (ಪ್ರಕಾಶ್ ಶೇಟ್): ಸಕ್ರಿಯ → ನಿಷ್ಕ್ರಿಯ'), L('Vehicle under repair this week', 'ಈ ವಾರ ವಾಹನ ದುರಸ್ತಿಯಲ್ಲಿದೆ')],
+        [L('16 Dec 18:30', '16 ಡಿಸೆಂ 18:30'), 'Operations Admin', L("Role: 9000000309 (Vanita) added as Sharavathi Home Meals' sign-in", 'ಪಾತ್ರ: 9000000309 (ವನಿತಾ) ಶರಾವತಿ ಹೋಂ ಮೀಲ್ಸ್ ಸೈನ್ ಇನ್ ಆಗಿ ಸೇರಿದೆ'), L('New home kitchen onboarded', 'ಹೊಸ ಮನೆ ಅಡುಗೆಮನೆ ಸೇರ್ಪಡೆ')],
+        [L('12 Dec 19:05', '12 ಡಿಸೆಂ 19:05'), 'Operations Admin', L('Refund recorded: order #1033, ₹270 (CMP-001)', 'ಮರುಪಾವತಿ ದಾಖಲು: ಆರ್ಡರ್ #1033, ₹270 (CMP-001)'), L('Cancelled order; UPI reference 602194837715', 'ರದ್ದಾದ ಆರ್ಡರ್; UPI ಉಲ್ಲೇಖ 602194837715')],
+        [L('10 Dec 18:50', '10 ಡಿಸೆಂ 18:50'), 'Operations Admin', L('Order #1036: Picked up → Cancelled', 'ಆರ್ಡರ್ #1036: ಪಿಕ್ ಅಪ್ → ರದ್ದು'), L('Customer phone switched off, rider waited 15 min', 'ಗ್ರಾಹಕರ ಫೋನ್ ಸ್ವಿಚ್ ಆಫ್, ರೈಡರ್ 15 ನಿಮಿಷ ಕಾದರು')]];
       const chRows = changes.map(([t, who, what, why]) => ({ cells: [`<span class="num">${t}</span>`, esc(who), esc(what), esc(why)], m: `<div class="grow stack" style="--g:4px"><div class="row between"><b class="small">${esc(what)}</b><span class="num small muted">${t}</span></div><span class="small muted">${esc(who)} · ${esc(why)}</span></div>` }));
       const hist = sec(L('Change history', 'ಬದಲಾವಣೆ ಇತಿಹಾಸ'), `<div${P.tcAttr(pr ? 'TC-710' : null)}><p class="small muted mb-2">${L('Every change to an order status, a refund, a role or an account status, with who, when and why.', 'ಆರ್ಡರ್ ಸ್ಥಿತಿ, ಮರುಪಾವತಿ, ಪಾತ್ರ ಅಥವಾ ಖಾತೆ ಸ್ಥಿತಿಯ ಪ್ರತಿ ಬದಲಾವಣೆ, ಯಾರು, ಯಾವಾಗ, ಏಕೆ ಎಂಬುದರೊಂದಿಗೆ.')}</p>${tbl(ctx, [{ h: L('Time', 'ಸಮಯ') }, { h: L('Who', 'ಯಾರು') }, { h: L('Change', 'ಬದಲಾವಣೆ') }, { h: L('Why', 'ಏಕೆ') }], chRows)}</div>`);
       const md = s === 'messages-down';
