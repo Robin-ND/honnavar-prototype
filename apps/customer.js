@@ -150,17 +150,20 @@
   .cu-best .hd { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 var(--gutter); }
   .cu-best .hd h2 { font-size: 16.5px; font-weight: 760; font-stretch: var(--wdth-head); }
   .cu-best .hd span { font-size: 13px; color: var(--ink-3); }
-  .cu-rail { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 8px var(--gutter) 8px; scrollbar-width: thin; }
-  .cu-bcard { flex: 0 0 148px; scroll-snap-align: start; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--e-1), 0 0 0 1px rgb(92 52 24 / .05); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
-  .cu-bcard .ph { display: block; height: 150px; background: var(--surface-2); }
+  .cu-rail { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); padding: 8px var(--gutter) 4px; scrollbar-width: none; -ms-overflow-style: none; }
+  .cu-rail::-webkit-scrollbar { display: none; }
+  .cu-bcard { flex: 0 0 122px; scroll-snap-align: start; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--e-1), 0 0 0 1px rgb(92 52 24 / .05); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .cu-bcard .ph { display: block; height: 112px; background: var(--surface-2); }
   .cu-bcard .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .cu-bcard .bd { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
-  .cu-bcard .nm { display: flex; gap: 6px; align-items: flex-start; font-weight: 700; font-size: 14px; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
-  .cu-bcard .kn { font-size: 12.5px; color: var(--ink-3); line-height: 1.3; }
-  .cu-bcard .ct { font-size: 12px; color: var(--tile-700); font-weight: 650; }
+  .cu-bcard .bd { padding: 7px 8px 8px; display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .cu-bcard .nm { display: flex; gap: 5px; align-items: flex-start; font-weight: 700; font-size: 13px; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+  .cu-bcard .nm .vmark, .cu-bcard .nm svg { flex: none; }
+  .cu-bcard .kn { font-size: 11.5px; color: var(--ink-3); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cu-bcard .ct { font-size: 11.5px; color: var(--tile-700); font-weight: 650; }
   .cu-bcard .r2 { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; gap: 6px; }
-  .cu-bcard .r2 b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .cu-bcard .r2 b { font-size: 14px; font-variant-numeric: tabular-nums; }
   .cu-bcard .r2 .btn, .cu-bcard .r2 .stepper { width: 100%; }
+  .cu-bcard .r2 .btn { font-size: 14px; padding-inline: 6px; }
   .cu-side { position: sticky; top: 0; }
   .cu-side .cu-sl { display: flex; gap: 8px; justify-content: space-between; font-size: 14px; padding: 4px 0; }
   .cu-wrap { padding: 14px var(--gutter) 24px; display: flex; flex-direction: column; gap: 14px; }
