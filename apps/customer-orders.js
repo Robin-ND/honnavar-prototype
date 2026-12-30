@@ -1024,7 +1024,11 @@
       C.wireVoice(f);
       P.validate(f, (d) => {
         const at = String(d.at || '').split(',').map((x) => x.trim());
-        P.store.newAddr = { id: ctx.q.id || 'ADR-NEW', label: d.label || 'home', labelName: d.label === 'other' ? (d.other || '').trim() : '', house: (d.house || '').trim(), street: (d.street || '').trim(), pin: (d.pin || '').trim(), landmark: (d.landmark || '').trim(), note: (d.note || '').trim(), lat: at[0] || '', lng: at[1] || '', customer: C.ME.id };
+        const own = ctx.q.id && P.D.addresses.some((x) => x.id === ctx.q.id && x.customer === C.ME.id);
+        P.store.newAddr = { id: own ? ctx.q.id : P.newAddrId(), label: d.label || 'home', labelName: d.label === 'other' ? (d.other || '').trim() : '', house: (d.house || '').trim(), street: (d.street || '').trim(), pin: (d.pin || '').trim(), landmark: (d.landmark || '').trim(), note: (d.note || '').trim(), lat: at[0] || '', lng: at[1] || '', customer: C.ME.id };
+        P.store.newAddr.customer = C.ME.id;
+        P.saveAddr(P.store.newAddr);
+        if (P.setCustPrefs) P.setCustPrefs({ addr: P.store.newAddr.id });
         try { sessionStorage.setItem('hp.newAddr', JSON.stringify(P.store.newAddr)); } catch (e) { /* storage blocked */ }
         location.hash = f.dataset.next;
       });

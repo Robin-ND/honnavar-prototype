@@ -10,6 +10,20 @@
   const P = window.P, D = P.D, { esc, icon: ic, L } = P;
   const money = P.money, nm = P.nm;
 
+  // Addresses a customer adds or edits in the prototype are kept for this browser session, so they
+  // show in the address list, at checkout and on the order (29 Dec fix: a new customer could not order).
+  const ADDR_KEY = 'hp.cust.addrs';
+  const sessAddrs = () => { try { return JSON.parse(sessionStorage.getItem(ADDR_KEY) || '[]'); } catch (e) { return []; } };
+  const upsertAddr = (a) => { const i = D.addresses.findIndex((x) => x.id === a.id); if (i >= 0) D.addresses[i] = a; else D.addresses.push(a); };
+  sessAddrs().forEach(upsertAddr);
+  P.saveAddr = (a) => {
+    upsertAddr(a);
+    const list = sessAddrs().filter((x) => x.id !== a.id).concat([a]);
+    try { sessionStorage.setItem(ADDR_KEY, JSON.stringify(list)); } catch (e) { /* storage blocked: kept until reload */ }
+    return a;
+  };
+  P.newAddrId = () => { let n = 901; while (D.addresses.some((x) => x.id === `ADR-${n}`)) n++; return `ADR-${n}`; };
+
   /* ---------- styles (Coast mockups: home.html, kitchen.html, cart.html) ---------- */
   const CSS = `
   .cu-gut { padding: 0 var(--gutter); }
@@ -378,6 +392,9 @@
   }
   const prefs = () => ({ addr: 'ADR-001', pay: 'cod', ...(store.get(KEY.prefs) || {}) });
   const setPrefs = (p) => store.set(KEY.prefs, { ...prefs(), ...p });
+  P.setCustPrefs = setPrefs;
+  // The address an order goes to: the chosen one if it is this customer's, else their first.
+  const orderAddr = () => { const mine = myAddrs(); return (mine.find((a) => a.id === prefs().addr) || mine[0] || {}).id || prefs().addr; };
   const liveOrders = () => { const v = store.get(KEY.orders); return Array.isArray(v) ? v.filter((o) => o && o.no && o.items) : []; };
   liveOrders().forEach((o) => { if (!P.order(o.no)) D.orders.push(o); });
   // A fresh sign-in starts with an empty cart and no orders.
@@ -494,7 +511,7 @@
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }  // a second tap does nothing (TC-039)
     const pay = (btn && btn.dataset.place) || prefs().pay;
     if (pay === 'upi') { location.hash = ctx.href('customer/upi'); return; }
-    const o = placeOrder(c, 'cod', prefs().addr);
+    const o = placeOrder(c, 'cod', orderAddr());
     location.hash = ctx.href('customer/placed', { no: o.no });
   }
 
@@ -1089,8 +1106,8 @@
      ====================================================================== */
   function sumRows(ctx, o = {}) {
     // A new customer has no saved address yet: it is added once, at checkout.
-    if (ctx.fresh) return `<section class="card pad stack" style="--g:8px"><div class="row">${ic('map-pin-plus')}<b>${esc(L('Add your delivery address at checkout', 'ಚೆಕ್‌ಔಟ್‌ನಲ್ಲಿ ಡೆಲಿವರಿ ವಿಳಾಸ ಸೇರಿಸಿ'))}</b></div><p class="small muted">${esc(L('Once, with a landmark. It is saved for your next orders.', 'ಒಮ್ಮೆ, ಹೆಗ್ಗುರುತಿನೊಂದಿಗೆ. ಮುಂದಿನ ಆರ್ಡರ್‌ಗಳಿಗೆ ಉಳಿಯುತ್ತದೆ.'))}</p></section>`;
-    const pr = prefs(), a = P.address(pr.addr) || P.address('ADR-001'), p = PAY[o.pay || pr.pay] || PAY.cod;
+    if (ctx.fresh && !myAddrs().length) return `<section class="card pad stack" style="--g:8px"><div class="row">${ic('map-pin-plus')}<b>${esc(L('Add your delivery address at checkout', 'ಚೆಕ್‌ಔಟ್‌ನಲ್ಲಿ ಡೆಲಿವರಿ ವಿಳಾಸ ಸೇರಿಸಿ'))}</b></div><p class="small muted">${esc(L('Once, with a landmark. It is saved for your next orders.', 'ಒಮ್ಮೆ, ಹೆಗ್ಗುರುತಿನೊಂದಿಗೆ. ಮುಂದಿನ ಆರ್ಡರ್‌ಗಳಿಗೆ ಉಳಿಯುತ್ತದೆ.'))}</p></section>`;
+    const pr = prefs(), a = P.address(orderAddr()) || P.address('ADR-001'), p = PAY[o.pay || pr.pay] || PAY.cod;
     const change = `<a class="btn btn-ghost" href="${ctx.href('customer/checkout')}">${esc(L('Change', 'ಬದಲಿಸಿ'))}</a>`;
     return `<section class="card" aria-label="${esc(L('Delivery and payment', 'ಡೆಲಿವರಿ ಮತ್ತು ಪಾವತಿ'))}">
       <div class="cu-sum"><span class="cu-ic">${lblIcon(a)}</span><div class="bd"><small>${esc(L('Deliver to', 'ಇಲ್ಲಿಗೆ ತಲುಪಿಸಿ'))}</small><b>${esc(lbl(a))}</b><p>${esc(a.landmark)}</p></div>${change}</div>
@@ -1212,7 +1229,7 @@
     const mob = ctx.device === 'mobile', pr = prefs();
     const pay = o.pay || pr.pay;
     const addrs = o.addrs || myAddrs();
-    const sel = o.sel !== undefined ? o.sel : pr.addr;
+    const sel = o.sel !== undefined ? o.sel : (addrs.some((a) => a.id === pr.addr) ? pr.addr : (addrs[0] || {}).id);
     const addrHtml = `${sech(ic('map-pin'), L('Deliver to', 'ಇಲ್ಲಿಗೆ ತಲುಪಿಸಿ'))}<div class="cu-opts" role="radiogroup" aria-label="${esc(L('Deliver to', 'ಇಲ್ಲಿಗೆ ತಲುಪಿಸಿ'))}"${P.tcAttr(o.tcAddr)}>${addrs.map((a) => addrCard(a, a.id === sel, (o.addrOpts || {})[a.id] || {})).join('')}
       <a class="cu-addrow" href="${ctx.href('customer/addresses', { pick: 1 })}">${ic('plus')}${esc(L('Add or change address', 'ವಿಳಾಸ ಸೇರಿಸಿ ಅಥವಾ ಬದಲಿಸಿ'))}</a></div>`;
     const payHtml = `${sech(ic('wallet'), L('Payment', 'ಪಾವತಿ'))}<div class="cu-opts" role="radiogroup" aria-label="${esc(L('Payment', 'ಪಾವತಿ'))}"${P.tcAttr(o.tcPay)}>${payCard('cod', pay === 'cod')}${payCard('upi', pay === 'upi')}</div>`;
@@ -1230,7 +1247,7 @@
   const BIG = { key: 'seafood-feast-50', name: { en: 'Seafood feast for 50', kn: 'ಸೀಫುಡ್ ಔತಣ (50 ಜನ)' }, priceRupees: 100000, isVeg: false };
 
   P.screen({
-    id: 'customer/checkout', app: 'customer', order: 40, fresh: () => (calc(liveCart()).count ? 'first-time' : 'empty'), guest: () => (calc(liveCart()).count ? 'signed-out' : 'empty'), flow: 'F-C04', features: ['F-C04', 'F-X03', 'F-X05', 'F-X07'], tab: 'cart',
+    id: 'customer/checkout', app: 'customer', order: 40, fresh: () => (calc(liveCart()).count ? (myAddrs().length ? 'normal' : 'first-time') : 'empty'), guest: () => (calc(liveCart()).count ? 'signed-out' : 'empty'), flow: 'F-C04', features: ['F-C04', 'F-X03', 'F-X05', 'F-X07'], tab: 'cart',
     title: ['Checkout: address and payment', 'ಚೆಕ್‌ಔಟ್: ವಿಳಾಸ ಮತ್ತು ಪಾವತಿ'], roles: ['Customer'], next: ['customer/placed', 'customer/upi', 'customer/addresses'],
     states: [
       { id: 'normal', label: 'Saved address and cash', kind: 'data', tcs: ['TC-034'] },

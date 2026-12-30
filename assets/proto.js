@@ -27,7 +27,12 @@
   P.D = D;
   P.kitchen = (key) => D.kitchens.find((k) => k.key === key);
   P.order = (no) => D.orders.find((o) => o.no === Number(no));
-  P.customer = (id) => D.customers.find((c) => c.id === id);
+  // The new demo customer (first sign-in, P.PEOPLE in auth.js) is not in the test dataset; orders it places
+  // in this browser still need a name and phone on every screen.
+  P.customer = (id) => D.customers.find((c) => c.id === id) || (() => {
+    const f = P.PEOPLE && P.PEOPLE.customer && P.PEOPLE.customer.fresh;
+    return f && f.id === id ? { id: f.id, name: (P.who && P.who.cname) || f.name, phone: f.phone } : undefined;
+  })();
   P.address = (id) => D.addresses.find((a) => a.id === id);
   P.rider = (id) => D.riders.find((r) => r.id === id);
   P.dishes = (key) => (P.kitchen(key)?.categories || []).flatMap((c) => c.dishes.map((d) => ({ ...d, category: c.name })));
