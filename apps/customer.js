@@ -145,6 +145,22 @@
   .cu-cartstrip { display: flex; align-items: center; gap: 10px; margin: 12px var(--gutter) 0; padding: 8px 12px; border-radius: var(--r-md); background: var(--tile-50); border: 1px solid var(--tile-100); color: var(--tile-700); font-weight: 680; min-height: 52px; }
   .cu-cartstrip .tx { flex: 1; min-width: 0; line-height: 1.35; }
   .cu-cartstrip .go { display: inline-flex; align-items: center; white-space: nowrap; }
+  /* Bestsellers on home (proposed 31 Dec): tall dish cards that slide sideways, between search and filters. */
+  .cu-best { display: block; width: 100%; flex: 1 1 100%; margin: 14px 0 2px; min-width: 0; max-width: 100%; contain: inline-size; box-sizing: border-box; }
+  .cu-best .hd { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 var(--gutter); }
+  .cu-best .hd h2 { font-size: 16.5px; font-weight: 760; font-stretch: var(--wdth-head); }
+  .cu-best .hd span { font-size: 13px; color: var(--ink-3); }
+  .cu-rail { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 8px var(--gutter) 8px; scrollbar-width: thin; }
+  .cu-bcard { flex: 0 0 148px; scroll-snap-align: start; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--e-1), 0 0 0 1px rgb(92 52 24 / .05); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .cu-bcard .ph { display: block; height: 150px; background: var(--surface-2); }
+  .cu-bcard .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cu-bcard .bd { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+  .cu-bcard .nm { display: flex; gap: 6px; align-items: flex-start; font-weight: 700; font-size: 14px; line-height: 1.25; color: var(--ink); overflow-wrap: anywhere; }
+  .cu-bcard .kn { font-size: 12.5px; color: var(--ink-3); line-height: 1.3; }
+  .cu-bcard .ct { font-size: 12px; color: var(--tile-700); font-weight: 650; }
+  .cu-bcard .r2 { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .cu-bcard .r2 b { font-size: 15px; font-variant-numeric: tabular-nums; }
+  .cu-bcard .r2 .btn, .cu-bcard .r2 .stepper { width: 100%; }
   .cu-side { position: sticky; top: 0; }
   .cu-side .cu-sl { display: flex; gap: 8px; justify-content: space-between; font-size: 14px; padding: 4px 0; }
   .cu-wrap { padding: 14px var(--gutter) 24px; display: flex; flex-direction: column; gap: 14px; }
@@ -662,7 +678,7 @@
     id: 'customer/home', app: 'customer', order: 10, flow: 'F-C02', features: ['F-C02', 'F-X02', 'F-X03', 'F-X05'], tab: 'home',
     title: ['Home: kitchens near you', 'ಮುಖಪುಟ: ಹತ್ತಿರದ ಅಡುಗೆಮನೆಗಳು'], roles: ['Customer', 'Not signed in'], next: ['customer/kitchen', 'customer/search'],
     states: [
-      { id: 'normal', label: 'Kitchens near home', kind: 'data', tcs: ['TC-253'] },
+      { id: 'normal', label: 'Kitchens near home, bestsellers (proposed)', kind: 'data', tcs: ['TC-253', 'TC-749'] },
       { id: 'filtered', label: 'Veg dishes + Open now', kind: 'data', tcs: ['TC-014'] },
       { id: 'no-match', label: 'No kitchen matches', kind: 'empty', tcs: [] },
       { id: 'loading', label: 'Loading on 3G', kind: 'loading', tcs: ['TC-269'] },
@@ -727,10 +743,19 @@
           : L(`Showing all ${list.length} kitchens · nearest first, closed kitchens last`, `ಎಲ್ಲಾ ${list.length} ಅಡುಗೆಮನೆಗಳು · ಹತ್ತಿರದವು ಮೊದಲು, ಮುಚ್ಚಿದವು ಕೊನೆಗೆ`))}</p>`
         : f.fav ? P.ui.empty({ icon: 'heart', title: L('No favourite kitchens yet', 'ಇನ್ನೂ ಮೆಚ್ಚಿನ ಅಡುಗೆಮನೆ ಇಲ್ಲ'), body: esc(L('Open a kitchen and tap the heart to keep it here.', 'ಅಡುಗೆಮನೆ ತೆರೆದು ಹೃದಯ ಚಿಹ್ನೆ ಒತ್ತಿ; ಅದು ಇಲ್ಲಿ ಉಳಿಯುತ್ತದೆ.')), action: P.btn(L('See all kitchens', 'ಎಲ್ಲಾ ಅಡುಗೆಮನೆ ನೋಡಿ'), { href: ctx.href('customer/home'), kind: 'secondary' }) })
         : P.ui.empty({ icon: 'search-x', title: L('No kitchen matches these filters', 'ಈ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಯಾವ ಅಡುಗೆಮನೆಯೂ ಹೊಂದುವುದಿಲ್ಲ'), body: esc(L('Try fewer filters.', 'ಕಡಿಮೆ ಫಿಲ್ಟರ್ ಬಳಸಿ.')), action: P.btn(L('Clear filters', 'ಫಿಲ್ಟರ್ ತೆಗೆಯಿರಿ'), { href: ctx.href('customer/home'), kind: 'secondary', icon: 'x' }) });
-      return out(`${head}${pre}${filterBar(ctx, f, { favs: signedIn })}${listHtml}`, ong);
+      const best = ['normal', 'filtered', 'favourites'].includes(s) ? homeBest(ctx, { tc: s === 'normal' ? 'TC-749' : null }) : '';
+      return out(`${head}${pre}${best}${filterBar(ctx, f, { favs: signedIn })}${listHtml}`, ong);
     },
     mount(root, ctx) {
       wireSearchForms(root, ctx);
+      const rail = root.querySelector('.cu-rail');
+      if (rail) rail.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-add],[data-inc],[data-dec]');
+        if (!b || b.disabled) return;
+        e.preventDefault();
+        const op = b.hasAttribute('data-add') ? 'add' : b.hasAttribute('data-inc') ? 'inc' : 'dec';
+        cartOp(ctx, op, b.dataset.k, b.dataset.add || b.dataset.inc || b.dataset.dec, null);
+      });
       if (!root.querySelector('[data-perm], [data-area-form], [data-confirm], [data-out]')) return;
       const set = (pl, o) => { P.setPlace(pl, o); LOC.step = 'ask'; LOC.place = ''; P.booting.customer = true; P.render(); };
       P.wireLoc(root, {
@@ -995,6 +1020,25 @@
     if (o.closed) return `<button type="button" class="btn cu-add" disabled aria-disabled="true"${P.tcAttr(o.tcClosed)}>${esc(L('Add', 'ಸೇರಿಸಿ'))}${ic('plus')}</button>`;
     if (n > 0) return stepper(k, d, n, { tc: o.tcStep });
     return `<button type="button" class="btn cu-add" data-k="${k.key}" data-add="${d.key}" aria-label="${esc(L(`Add ${nm(d.name)}`, `${nm(d.name)} ಸೇರಿಸಿ`))}"${P.tcAttr(o.tcAdd)}>${esc(L('Add', 'ಸೇರಿಸಿ'))}${ic('plus')}</button>`;
+  }
+  // Bestsellers on home (proposed 31 Dec, extends the 22 Dec bestseller suggestion): the most-ordered dishes
+  // (ordered at least twice) from kitchens open now, most ordered first.
+  function homeBest(ctx, o = {}) {
+    const items = [];
+    Object.entries(sold()).forEach(([kk, m]) => {
+      const k = P.kitchen(kk); if (!k || k.status !== 'active' || !hoursAt(k, NOW).open) return;
+      Object.entries(m).forEach(([dk, n]) => { const d = dishOf(kk, dk); if (d && d.available && n >= 2) items.push({ k, d, n }); });
+    });
+    items.sort((a, b) => b.n - a.n || a.d.priceRupees - b.d.priceRupees);
+    const top = items.slice(0, 8);
+    if (!top.length) return '';
+    const gs = liveGroups();
+    const qtyOf = (k, d) => { const g = gs.find((x) => x.k === k.key); const l = g && g.lines.find((x) => x[0] === d.key); return l ? l[1] : 0; };
+    const cards = top.map(({ k, d, n }) => { const href = ctx.href('customer/kitchen', { k: k.key, dish: d.key });
+      return `<article class="cu-bcard"><a class="ph photo" href="${href}" tabindex="-1" aria-hidden="true">${d.image ? img(d.image) : ic('utensils')}</a><div class="bd">
+        <a class="nm" href="${href}">${P.vmark(d.isVeg)}<span>${esc(nm(d.name))}</span></a><span class="kn">${esc(nm(k.name))}</span><span class="ct">${esc(L(`Ordered ${n} times`, `${n} ಬಾರಿ ಆರ್ಡರ್ ಆಗಿದೆ`))}</span>
+        <div class="r2"><b>${money(d.priceRupees)}</b>${dishAct(k, d, qtyOf(k, d))}</div></div></article>`; }).join('');
+    return `<section class="cu-best" aria-label="${esc(L('Bestsellers near you', 'ನಿಮ್ಮ ಹತ್ತಿರದ ಹೆಚ್ಚು ಮಾರಾಟವಾದವು'))}"${P.tcAttr(o.tc)}><div class="hd"><h2>${esc(L('Bestsellers near you', 'ನಿಮ್ಮ ಹತ್ತಿರದ ಹೆಚ್ಚು ಮಾರಾಟವಾದವು'))}</h2><span>${esc(L('most ordered · slide for more', 'ಹೆಚ್ಚು ಆರ್ಡರ್ ಆದವು · ಇನ್ನಷ್ಟಕ್ಕೆ ಸರಿಸಿ'))}</span></div><div class="cu-rail">${cards}</div></section>`;
   }
   function dishRow(ctx, k, d, n, o = {}) {
     const photo = o.slow ? `<div class="photo skel cu-photo-wait">${ic('image')}<span>${esc(L('Photo loading', 'ಫೋಟೋ ಬರುತ್ತಿದೆ'))}</span></div>`
