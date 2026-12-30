@@ -390,6 +390,24 @@
     const itemTotal = lines.reduce((a, l) => a + l.total, 0), count = lines.reduce((a, l) => a + l.qty, 0);
     return { k, lines, itemTotal, count, fee: D.deliveryFee, total: itemTotal + D.deliveryFee, sample: !!(c && c.sample), reset: !!(c && c.reset) };
   }
+  /* ---------- one cart from several kitchens (proposed 31 Dec, Q-45 to Q-49, C-16) ----------
+     The main cart is the first kitchen; the other kitchens are kept beside it. At checkout each
+     kitchen becomes its own order, with its own delivery fee, rider and tracking. */
+  const MAXK = 3;   // kitchens per cart (Q-45, to confirm)
+  KEY.cart2 = 'hp.cust.cart2';
+  function extraCarts() {
+    const v = store.get(KEY.cart2);
+    if (!Array.isArray(v)) return [];
+    return v.filter((c) => { const k = c && P.kitchen(c.k); return k && k.status === 'active' && Array.isArray(c.lines) && c.lines.length && c.lines.every((l) => Array.isArray(l) && dishOf(c.k, l[0]) && Number.isInteger(l[1]) && l[1] >= 1 && l[1] <= 20); });
+  }
+  const setExtras = (a) => store.set(KEY.cart2, a);
+  const liveGroups = () => { const c = liveCart(); return (c && c.lines.length ? [c] : []).concat(extraCarts()); };
+  function calcAll(gs) {
+    const cs = gs.map((g) => calc(g)).filter((c) => c.count);
+    const itemTotal = cs.reduce((a, c) => a + c.itemTotal, 0), fee = cs.reduce((a, c) => a + c.fee, 0), count = cs.reduce((a, c) => a + c.count, 0);
+    return { groups: cs, itemTotal, fee, total: itemTotal + fee, count, multi: cs.length > 1 };
+  }
+  const MULTI = [SAMPLE, { k: 'prameela', lines: [['fish-thali', 1], ['butter-naan', 2]] }];
   const prefs = () => ({ addr: 'ADR-001', pay: 'cod', ...(store.get(KEY.prefs) || {}) });
   const setPrefs = (p) => store.set(KEY.prefs, { ...prefs(), ...p });
   P.setCustPrefs = setPrefs;
@@ -406,12 +424,12 @@
     const fv = store.get(KEY.fav); if (fv && typeof fv === 'object' && !fv.broken) { delete fv[fid]; store.set(KEY.fav, fv); }
   });
   const lastLive = () => { const l = liveOrders(); return l.length ? P.order(l[l.length - 1].no) : null; };
-  function placeOrder(c, pay, addrId, ref) {
+  function placeOrder(c, pay, addrId, ref, noteOverride) {
     const no = Math.max(1036, ...D.orders.map((o) => Number(o.no) || 0)) + 1;
     const o = {
       no, customer: me(), address: addrId || (P.isFresh('customer') ? '' : 'ADR-001'), kitchen: c.k.key, status: 'placed', payment: pay === 'upi' ? 'upi' : 'cod',
       itemTotal: c.itemTotal, fee: c.fee, total: c.total, rider: '', reason: '', reasonNote: '', placedAt: `${NOW.date} ${NOW.t}`,
-      items: c.lines.map((l) => ({ name: l.d.name.en, veg: l.d.isVeg, price: l.price, qty: l.qty, total: l.total })), upiRef: ref || '', live: true, note: kNote(),
+      items: c.lines.map((l) => ({ name: l.d.name.en, veg: l.d.isVeg, price: l.price, qty: l.qty, total: l.total })), upiRef: ref || '', live: true, note: noteOverride ?? kNote(),
     };
     D.orders.push(o);
     store.set(KEY.orders, liveOrders().concat([o]));
@@ -468,7 +486,7 @@
   // The Cart tab shows how many dishes are in the cart (a getter on the shared tab definition).
   let TAB_COUNT = null;
   const cartTab = ((P.apps.customer || {}).tabs || []).find((t) => t.id === 'cart');
-  if (cartTab) Object.defineProperty(cartTab, 'count', { enumerable: true, configurable: true, get() { const n = TAB_COUNT ?? calc(liveCart()).count; return n || undefined; } });
+  if (cartTab) Object.defineProperty(cartTab, 'count', { enumerable: true, configurable: true, get() { const n = TAB_COUNT ?? calcAll(liveGroups()).count; return n || undefined; } });
   function shell(ctx, o, count) { TAB_COUNT = count ?? null; try { return P.shell(ctx, o); } finally { TAB_COUNT = null; } }
 
   /* ---------- re-render keeping the scroll position; one-off toast; replace-cart prompt ---------- */
@@ -493,19 +511,45 @@
     let c = liveCart();
     if ((!c || !c.lines.length) && seed) c = JSON.parse(JSON.stringify(seed));
     if (!c || !c.lines.length) c = { k: kKey, lines: [] };
-    if (c.k !== kKey) { if (op !== 'dec') { PENDING = { k: kKey, d: dKey }; refresh(ctx, 'normal', ctx.screen.id === 'customer/kitchen' ? { k: kKey } : {}); } return; }
+    let extras = extraCarts(), target = c, joined = false;
+    const again = () => refresh(ctx, 'normal', ctx.screen.id === 'customer/kitchen' ? { k: kKey } : {});
+    if (c.k !== kKey) {
+      target = extras.find((g) => g.k === kKey);
+      if (!target) {
+        if (op === 'dec') return;
+        // Another kitchen joins the same cart and is delivered separately (proposed 31 Dec).
+        if (1 + extras.length >= MAXK) { FLASH = { err: true, text: L(`Up to ${MAXK} restaurants per order (to confirm)`, `ಒಂದು ಆರ್ಡರ್‌ಗೆ ಗರಿಷ್ಠ ${MAXK} ರೆಸ್ಟೋರೆಂಟ್ (ದೃಢೀಕರಿಸಬೇಕು)`) }; again(); return; }
+        target = { k: kKey, lines: [] }; extras.push(target); joined = true;
+      }
+    }
     const d = dishOf(kKey, dKey); if (!d) return;
-    const line = c.lines.find((l) => l[0] === dKey), name = nm(d.name);
+    const line = target.lines.find((l) => l[0] === dKey), name = nm(d.name);
     if (op === 'add' || op === 'inc') {
       if (line && line[1] >= 20) FLASH = { err: true, text: L(`At most 20 of one dish. ${name} stays at 20.`, `ಒಂದು ಖಾದ್ಯ ಗರಿಷ್ಠ 20. ${name} 20 ರಲ್ಲೇ ಇರುತ್ತದೆ.`) };
       else if (line) line[1]++;
-      else if (c.lines.length >= 30) FLASH = { err: true, text: L('Cart is full: at most 30 different dishes', 'ಕಾರ್ಟ್ ತುಂಬಿದೆ: ಗರಿಷ್ಠ 30 ಬೇರೆ ಬೇರೆ ಖಾದ್ಯಗಳು') };
-      else { c.lines.push([dKey, 1]); FLASH = { text: L(`${name} added to the cart`, `${name} ಕಾರ್ಟ್‌ಗೆ ಸೇರಿದೆ`) }; }
-    } else if (line) { line[1]--; if (line[1] < 1) c.lines.splice(c.lines.indexOf(line), 1); }
-    store.set(KEY.cart, c);
-    refresh(ctx, 'normal', ctx.screen.id === 'customer/kitchen' ? { k: kKey } : {});
+      else if (target.lines.length >= 30) FLASH = { err: true, text: L('Cart is full: at most 30 different dishes', 'ಕಾರ್ಟ್ ತುಂಬಿದೆ: ಗರಿಷ್ಠ 30 ಬೇರೆ ಬೇರೆ ಖಾದ್ಯಗಳು') };
+      else {
+        target.lines.push([dKey, 1]);
+        const kn = nm(P.kitchen(kKey).name);
+        FLASH = { text: joined ? L(`${name} added. ${kn} is delivered separately (proposed)`, `${name} ಸೇರಿದೆ. ${kn} ಬೇರೆಯಾಗಿ ತಲುಪಿಸಲಾಗುತ್ತದೆ (ಪ್ರಸ್ತಾವಿತ)`) : L(`${name} added to the cart`, `${name} ಕಾರ್ಟ್‌ಗೆ ಸೇರಿದೆ`) };
+      }
+    } else if (line) { line[1]--; if (line[1] < 1) target.lines.splice(target.lines.indexOf(line), 1); }
+    extras = extras.filter((g) => g.lines.length);
+    if (!c.lines.length && extras.length) c = extras.shift();
+    store.set(KEY.cart, c); setExtras(extras);
+    again();
   }
   function doPlace(ctx, btn) {
+    const all = calcAll(liveGroups());
+    if (all.multi) {
+      if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+      const pay = (btn && btn.dataset.place) || prefs().pay, note = kNote(), ad = orderAddr();
+      // One order per kitchen; one online payment covers them all (proposed, Q-48).
+      const nos = all.groups.map((g) => placeOrder(g, pay === 'upi' ? 'upi' : 'cod', ad, '', note).no);
+      setExtras([]);
+      location.hash = ctx.href('customer/placed', { nos: nos.join(',') });
+      return;
+    }
     const c = calc(viewCart());
     if (!c.count) return;
     if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }  // a second tap does nothing (TC-039)
@@ -526,6 +570,12 @@
     <div class="r"><span>${esc(L('Delivery fee', 'ಡೆಲಿವರಿ ಶುಲ್ಕ'))}</span><span>${money(c.fee)}</span></div>
     <div class="r grand"><span>${esc(L('Grand total', 'ಒಟ್ಟು ಮೊತ್ತ'))}</span><span>${money(c.total)}</span></div></section>`;
   const eachTxt = (p) => L(`${money(p)} each`, `ಒಂದಕ್ಕೆ ${money(p)}`);
+  // Several kitchens in one cart (proposed 31 Dec): one card per kitchen, and a bill per kitchen.
+  const delTag = (i, n) => `<span class="tag">${esc(L(`Delivery ${i + 1} of ${n}`, `${n} ರಲ್ಲಿ ${i + 1}ನೇ ಡೆಲಿವರಿ`))}</span>`;
+  const groupCards = (all, o = {}) => all.groups.map((c, i) => `<section class="card"${P.tcAttr(i === 1 ? o.tc : null)}>${kstrip(c.k, delTag(i, all.groups.length))}${o.closedKey === c.k.key ? `<div class="cu-gut mt-2">${P.banner('off', `<b>${esc(L(`${nm(c.k.name)} has closed`, `${nm(c.k.name)} ಮುಚ್ಚಿದೆ`))}</b><br>${esc(L('Remove it to check out the other restaurant.', 'ಇನ್ನೊಂದು ರೆಸ್ಟೋರೆಂಟ್ ಚೆಕ್‌ಔಟ್ ಮಾಡಲು ಇದನ್ನು ತೆಗೆಯಿರಿ.'))}`, { tc: o.tcClosed, icon: 'moon' })}</div>` : ''}${c.lines.map((l) => lineRow(c.k, l, { readonly: o.readonly })).join('')}</section>`).join('');
+  const billMulti = (all, tc) => `<section class="card cu-bill" aria-label="${esc(L('Bill', 'ಬಿಲ್'))}"${P.tcAttr(tc)}>${all.groups.map((c) => `<div class="r"><span><b>${esc(nm(c.k.name))}</b> · ${esc(L(`items (${c.count})`, `ಖಾದ್ಯ (${c.count})`))}</span><span>${money(c.itemTotal)}</span></div><div class="r"><span>${esc(L('Delivery fee', 'ಡೆಲಿವರಿ ಶುಲ್ಕ'))}</span><span>${money(c.fee)}</span></div>`).join('')}
+    <div class="r grand"><span>${esc(L(`Grand total (${all.groups.length} orders)`, `ಒಟ್ಟು ಮೊತ್ತ (${all.groups.length} ಆರ್ಡರ್)`))}</span><span>${money(all.total)}</span></div></section>`;
+  const multiNote = (tc) => P.banner('info', `<b>${esc(L('Proposed: one cart, separate deliveries', 'ಪ್ರಸ್ತಾವಿತ: ಒಂದು ಕಾರ್ಟ್, ಬೇರೆ ಬೇರೆ ಡೆಲಿವರಿ'))}</b><br>${esc(L('Each restaurant becomes its own order, with its own rider, delivery fee and tracking. You check out once. To confirm with the client.', 'ಪ್ರತಿ ರೆಸ್ಟೋರೆಂಟ್ ತನ್ನದೇ ಆರ್ಡರ್ ಆಗುತ್ತದೆ, ತನ್ನದೇ ರೈಡರ್, ಡೆಲಿವರಿ ಶುಲ್ಕ ಮತ್ತು ಟ್ರ್ಯಾಕಿಂಗ್. ನೀವು ಒಮ್ಮೆ ಚೆಕ್‌ಔಟ್ ಮಾಡುತ್ತೀರಿ. ಗ್ರಾಹಕ ಸಂಸ್ಥೆಯೊಂದಿಗೆ ದೃಢೀಕರಿಸಬೇಕು.'))}`, { tc, icon: 'store' });
   const stepper = (k, d, n, o = {}) => `<div class="stepper ${o.light ? 'light' : ''}" role="group" aria-label="${esc(L('Quantity', 'ಪ್ರಮಾಣ'))}"${P.tcAttr(o.tc)}>
     <button type="button" data-k="${k.key}" data-dec="${d.key}" aria-label="${esc(L('One less', 'ಒಂದು ಕಡಿಮೆ'))}">${ic('minus')}</button><output>${n}</output>
     <button type="button" data-k="${k.key}" data-inc="${d.key}" aria-label="${esc(L('One more', 'ಇನ್ನೊಂದು'))}"${n >= 20 ? ` disabled title="${esc(L('20 is the most', 'ಗರಿಷ್ಠ 20'))}"` : ''}>${ic('plus')}</button></div>`;
@@ -966,7 +1016,7 @@
       <details class="cu-kmore"><summary>${ic('map-pin')}<span class="tx"><b>${esc(L('Address and hours', 'ವಿಳಾಸ ಮತ್ತು ಸಮಯ'))}</b><span>${esc(k.landmark || '')} · ${esc(today)}</span></span>${ic('chevron-down', 'chev')}</summary>
       <div class="body"><div>${esc(k.address || '')}</div><div class="cu-hours">${week}</div>${k.description ? `<p>${esc(nm(k.description))}</p>` : ''}</div></details></section>`;
   }
-  const cartStrip = (ctx, c, tc) => (c.count ? `<a class="cu-cartstrip" href="${ctx.href('customer/cart')}"${P.tcAttr(tc)}>${ic('shopping-bag')}<span class="tx">${esc(L(`${c.count} in your cart · ${money(c.itemTotal)}`, `ಕಾರ್ಟ್‌ನಲ್ಲಿ ${c.count} · ${money(c.itemTotal)}`))}</span><span class="go">${esc(L('View cart', 'ಕಾರ್ಟ್ ನೋಡಿ'))}${ic('chevron-right')}</span></a>` : '');
+  const cartStrip = (ctx, c, tc) => (c.count ? `<a class="cu-cartstrip" href="${ctx.href('customer/cart')}"${P.tcAttr(tc)}>${ic('shopping-bag')}<span class="tx">${esc(c.multi ? L(`${c.count} in your cart from ${c.groups.length} restaurants · ${money(c.itemTotal)}`, `${c.groups.length} ರೆಸ್ಟೋರೆಂಟ್‌ಗಳಿಂದ ಕಾರ್ಟ್‌ನಲ್ಲಿ ${c.count} · ${money(c.itemTotal)}`) : L(`${c.count} in your cart · ${money(c.itemTotal)}`, `ಕಾರ್ಟ್‌ನಲ್ಲಿ ${c.count} · ${money(c.itemTotal)}`))}</span><span class="go">${esc(L('View cart', 'ಕಾರ್ಟ್ ನೋಡಿ'))}${ic('chevron-right')}</span></a>` : '');
   function sideCart(ctx, c, k, tc) {
     const head = `<div class="cu-sech" style="margin:0 0 6px">${ic('shopping-bag')}<h2>${esc(L('Your cart', 'ನಿಮ್ಮ ಕಾರ್ಟ್'))}</h2></div>`;
     if (!c.count) return `<aside class="card pad cu-side hide-m">${head}<p class="small muted">${esc(L('Empty. Tap Add under a photo to start.', 'ಖಾಲಿ. ಆರಂಭಿಸಲು ಫೋಟೋ ಕೆಳಗಿನ "ಸೇರಿಸಿ" ಟ್ಯಾಪ್ ಮಾಡಿ.'))}</p></aside>`;
@@ -994,7 +1044,8 @@
       { id: 'closed', label: 'Kitchen closed', kind: 'edge', tcs: ['TC-017'] },
       { id: 'searched', label: 'Opened from search: matches first', kind: 'data', tcs: [] },
       { id: 'menu-updated', label: 'Menu changed by the kitchen (proposed)', kind: 'edge', tcs: ['TC-713'] },
-      { id: 'switch', label: 'Dish from a second kitchen', kind: 'edge', tcs: ['TC-029', 'TC-255', 'TC-370'] },
+      { id: 'switch', label: 'Dish from a second kitchen (approved: one kitchen per cart)', kind: 'edge', tcs: ['TC-029', 'TC-255', 'TC-370'] },
+      { id: 'multi-add', label: 'Dish from a second kitchen (proposed: same cart)', kind: 'edge', tcs: ['TC-738'] },
       { id: 'no-photo', label: 'Dish without a photo', kind: 'edge', tcs: ['TC-033', 'TC-248'] },
       { id: 'slow', label: 'Slow network: text first', kind: 'edge', tcs: ['TC-249', 'TC-274'] },
       { id: 'large-text', label: 'Largest text, small phone', kind: 'edge', tcs: ['TC-251', 'TC-252', 'TC-260'] },
@@ -1004,7 +1055,7 @@
     ],
     render(ctx) {
       const s = ctx.state, mob = ctx.device === 'mobile';
-      const FORCE = { 'menu-updated': 'nagvekars', adding: 'nagvekars', closed: 'nagvekars', unavailable: 'prameela', max: 'ammana-adige', switch: 'prameela', 'no-photo': 'new-rameshwaram', 'not-listed': 'sharavathi-home-meals', slow: 'nagvekars' };
+      const FORCE = { 'menu-updated': 'nagvekars', adding: 'nagvekars', closed: 'nagvekars', unavailable: 'prameela', max: 'ammana-adige', switch: 'prameela', 'multi-add': 'prameela', 'no-photo': 'new-rameshwaram', 'not-listed': 'sharavathi-home-meals', slow: 'nagvekars' };
       const k = P.kitchen(FORCE[s] || ctx.q.k || 'nagvekars');
       const back = ctx.href('customer/home');
       const out = (body, o = {}) => shell(ctx, { title: mob ? undefined : (k ? nm(k.name) : L('Kitchen', 'ಅಡುಗೆಮನೆ')), back: mob ? undefined : back, body: body + takeFlash(), overlay: o.overlay }, o.count);
@@ -1016,7 +1067,8 @@
       if (s === 'error') return out(`${hero}<div class="cu-wrap">${P.ui.error({ title: L('Could not load the menu', 'ಮೆನು ಲೋಡ್ ಮಾಡಲಾಗಲಿಲ್ಲ') })}</div>`);
       const at = s === 'closed' ? { day: 4, t: '16:00' } : NOW;
       const h = hoursAt(k, at);
-      const cart = s === 'adding' ? calc(SAMPLE) : s === 'max' ? calc(DEMO_MAX) : s === 'switch' ? calc(SAMPLE) : calc(liveCart());
+      const cart = s === 'adding' ? calc(SAMPLE) : s === 'max' ? calc(DEMO_MAX) : s === 'switch' ? calc(SAMPLE) : s === 'multi-add' ? calc(MULTI[1]) : calc(liveGroups().find((g) => g.k === k.key) || liveCart());
+      const allK = s === 'multi-add' ? calcAll(MULTI) : ['normal', 'searched'].includes(s) ? calcAll(liveGroups()) : null;
       const mine = cart.k && cart.k.key === k.key;
       const qty = (d) => (mine ? (cart.lines.find((l) => l.d.key === d.key) || {}).qty || 0 : 0);
       const diet = ctx.q.diet || '';
@@ -1058,6 +1110,7 @@
       if (s === 'unavailable') notes = P.banner('info', esc(L('Pomfret Tandoor is sold out today: it shows greyed out and cannot be added.', 'ಪಾಂಪ್ಲೆಟ್ ತಂದೂರ್ ಇಂದು ಖಾಲಿಯಾಗಿದೆ: ಬೂದು ಬಣ್ಣದಲ್ಲಿ ಕಾಣುತ್ತದೆ, ಸೇರಿಸಲಾಗದು.')), { tc: 'TC-028', icon: 'ban' });
       if (s === 'max') notes = P.banner('warn', `<b>${esc(L('At most 20 of one dish', 'ಒಂದು ಖಾದ್ಯ ಗರಿಷ್ಠ 20'))}</b><br>${esc(L('Holige (2 pcs) is at 20, so + is off. For more, call the kitchen.', 'ಹೋಳಿಗೆ (2) 20 ಆಗಿದೆ, ಆದ್ದರಿಂದ + ಆಫ್. ಹೆಚ್ಚು ಬೇಕಾದರೆ ಅಡುಗೆಮನೆಗೆ ಕರೆ ಮಾಡಿ.'))}`, { tc: 'TC-026' });
       if (s === 'menu-updated') notes = P.banner('info', `<b>${esc(L('Menu updated by the kitchen just now', 'ಅಡುಗೆಮನೆ ಈಗಷ್ಟೇ ಮೆನು ಬದಲಿಸಿದೆ'))}</b><br>${esc(L('Bangda Tawa Fry is now ₹190 (was ₹180) and Prawns Ghee Roast is sold out. This load shows both, and checkout uses the new price.', 'ಬಂಗುಡೆ ತವಾ ಫ್ರೈ ಈಗ ₹190 (ಹಿಂದೆ ₹180), ಪ್ರಾನ್ಸ್ ಘೀ ರೋಸ್ಟ್ ಖಾಲಿಯಾಗಿದೆ. ಈ ಲೋಡ್ ಎರಡನ್ನೂ ತೋರಿಸುತ್ತದೆ; ಚೆಕ್‌ಔಟ್ ಹೊಸ ಬೆಲೆ ಬಳಸುತ್ತದೆ.'))}`, { tc: 'TC-713', icon: 'refresh-cw' });
+      if (s === 'multi-add') notes = P.banner('ok', `<b>${esc(L('Fish Thali and Butter Naan added', 'ಫಿಶ್ ಥಾಲಿ ಮತ್ತು ಬಟರ್ ನಾನ್ ಸೇರಿವೆ'))}</b><br>${esc(L('Your cart now has dishes from 2 restaurants. Prameela is delivered separately, with its own rider and fee (proposed).', 'ನಿಮ್ಮ ಕಾರ್ಟ್‌ನಲ್ಲಿ ಈಗ 2 ರೆಸ್ಟೋರೆಂಟ್‌ಗಳ ಖಾದ್ಯಗಳಿವೆ. ಪ್ರಮೀಳಾ ಬೇರೆಯಾಗಿ, ತನ್ನದೇ ರೈಡರ್ ಮತ್ತು ಶುಲ್ಕದೊಂದಿಗೆ ತಲುಪುತ್ತದೆ (ಪ್ರಸ್ತಾವಿತ).'))}`, { tc: 'TC-738', icon: 'store' });
       if (s === 'adding') notes = P.banner('ok', esc(L('Back from the cart: your dishes are still here.', 'ಕಾರ್ಟ್‌ನಿಂದ ಹಿಂತಿರುಗಿದ್ದೀರಿ: ನಿಮ್ಮ ಖಾದ್ಯಗಳು ಇಲ್ಲೇ ಇವೆ.')), { tc: 'TC-256', icon: 'undo-2' });
       if (s === 'slow') notes = P.banner('info', `<b>${esc(L('Slow network', 'ನಿಧಾನ ನೆಟ್‌ವರ್ಕ್'))}</b><br>${esc(L('Names and prices come first; photos load after. You can add dishes now.', 'ಹೆಸರು ಮತ್ತು ಬೆಲೆ ಮೊದಲು ಬರುತ್ತವೆ; ಫೋಟೋ ನಂತರ. ಈಗಲೇ ಖಾದ್ಯ ಸೇರಿಸಬಹುದು.'))}`, { tc: 'TC-249', icon: 'signal-low' })
         + `<p class="cap muted mt-2"${P.tcAttr('TC-274')}>${esc(L(`This menu’s ${P.dishes(k.key).length + 1} photos are small WebP files, about ${PHOTO_KB[k.key] || 250} KB in all (budget to confirm).`, `ಈ ಮೆನುವಿನ ${P.dishes(k.key).length + 1} ಫೋಟೋಗಳು ಸಣ್ಣ WebP ಫೈಲ್‌ಗಳು, ಒಟ್ಟು ಸುಮಾರು ${PHOTO_KB[k.key] || 250} KB (ಮಿತಿ ದೃಢೀಕರಿಸಬೇಕು).`))}</p>`;
@@ -1066,13 +1119,13 @@
       if (s === 'large-text') notes = P.banner('info', esc(L('Phone text at the largest size on a 360-pixel-wide phone: everything wraps, nothing scrolls sideways.', '360 ಪಿಕ್ಸೆಲ್ ಅಗಲದ ಫೋನ್‌ನಲ್ಲಿ ಅತಿ ದೊಡ್ಡ ಅಕ್ಷರ ಗಾತ್ರ: ಎಲ್ಲವೂ ಸುತ್ತಿಕೊಳ್ಳುತ್ತದೆ, ಪಕ್ಕಕ್ಕೆ ಸ್ಕ್ರೋಲ್ ಇಲ್ಲ.')), { tc: ['TC-251', 'TC-252'], icon: 'a-large-small' })
         + `<p class="cap muted mt-2"${P.tcAttr('TC-260')}>${esc(L('Add and the steppers are 48 px or more and sit low under each photo, in reach of one thumb.', '"ಸೇರಿಸಿ" ಮತ್ತು +/− ಬಟನ್‌ಗಳು 48 px ಗಿಂತ ದೊಡ್ಡವು, ಪ್ರತಿ ಫೋಟೋ ಕೆಳಗೆ ಹೆಬ್ಬೆರಳಿಗೆ ಸಿಗುವಂತೆ.'))}</p>`;
       const stripTc = s === 'adding' ? ['TC-025', 'TC-256'] : s === 'max' ? 'TC-032' : null;
-      const strip = mine ? cartStrip(ctx, cart, stripTc) : '';
+      const strip = mine ? cartStrip(ctx, allK && allK.multi ? allK : cart, s === 'multi-add' ? 'TC-738' : stripTc) : '';
       const maxNote = s === 'max' ? `<div class="cu-gut mt-2"><p class="cap"${P.tcAttr('TC-032')}><b>${esc(L('20 × Holige (2 pcs) = ₹1,200 · accepted', '20 × ಹೋಳಿಗೆ (2) = ₹1,200 · ಸ್ವೀಕೃತ'))}</b></p></div>` : '';
       const menu = `${notes ? `<div class="cu-gut mt-3">${notes}</div>` : ''}${strip}${maxNote}${df}${top}${bestSec}${cats}<div style="height:24px"></div>`;
       let body = `${hero}${khead(ctx, k, h, { tcOpen: s === 'normal' ? 'TC-250' : null, guest: !!ctx.guest })}<div class="cu-kgrid"><div>${menu}</div>${sideCart(ctx, cart, k, stripTc)}</div>`;
       if (s === 'large-text') body = `<div class="cu-zoom">${body}</div>`;
       const overlay = pend ? replaceSheet(ctx, calc(liveCart() && liveCart().lines.length ? liveCart() : SAMPLE), k, dishOf(pend.k, pend.d)) : '';
-      return out(body, { overlay, count: s === 'adding' || s === 'max' || s === 'switch' ? cart.count : null });
+      return out(body, { overlay, count: s === 'multi-add' ? allK.count : s === 'adding' || s === 'max' || s === 'switch' ? cart.count : null });
     },
     mount(root, ctx) {
       const restored = keepScroll(root, ctx);
@@ -1086,7 +1139,7 @@
         if (b.hasAttribute('data-keep')) { PENDING = null; refresh(ctx, 'normal', { k: b.dataset.k }); return; }
         if (b.hasAttribute('data-replace')) {
           const d = dishOf(b.dataset.k, b.dataset.d); PENDING = null;
-          store.set(KEY.cart, { k: b.dataset.k, lines: [[b.dataset.d, 1]] });
+          store.set(KEY.cart, { k: b.dataset.k, lines: [[b.dataset.d, 1]] }); setExtras([]);
           FLASH = { text: L(`New cart: ${nm(d.name)} × 1`, `ಹೊಸ ಕಾರ್ಟ್: ${nm(d.name)} × 1`) };
           location.hash = ctx.href('customer/cart');
           return;
@@ -1127,6 +1180,15 @@
     const body = `<div class="cu-wrap"><div class="cu-cols"><div class="stack" style="--g:14px">${left}</div><div class="stack" style="--g:14px">${right}${mob ? '' : btn}</div></div></div>`;
     return { body, footer: mob ? btn : '' };
   }
+  function cartPageMulti(ctx, all, o = {}) {
+    const mob = ctx.device === 'mobile';
+    const clear = o.readonly ? '' : `<div class="cu-clear"><button type="button" class="btn btn-ghost" data-clear>${ic('trash')}${esc(L('Empty the cart', 'ಕಾರ್ಟ್ ಖಾಲಿ ಮಾಡಿ'))}</button></div>`;
+    const btn = ctx.fresh && !o.lock ? P.btn(L('Continue to checkout', 'ಚೆಕ್‌ಔಟ್‌ಗೆ ಮುಂದುವರಿಸಿ'), { href: ctx.href('customer/checkout'), lg: true, block: true, iconEnd: 'arrow-right' })
+      : placeBtn(all, { disabled: o.lock, pay: prefs().pay, label: o.lock ? L('Cannot check out', 'ಚೆಕ್‌ಔಟ್ ಸಾಧ್ಯವಿಲ್ಲ') : L(`Place ${all.groups.length} orders`, `${all.groups.length} ಆರ್ಡರ್ ಮಾಡಿ`) });
+    const left = `${o.top || ''}${groupCards(all, o)}${clear}${billMulti(all, o.tcBill)}`;
+    const right = `${multiNote(o.tcNote)}${sumRows(ctx)}${o.after || ''}`;
+    return { body: `<div class="cu-wrap"><div class="cu-cols"><div class="stack" style="--g:14px">${left}</div><div class="stack" style="--g:14px">${right}${mob ? '' : btn}</div></div></div>`, footer: mob ? btn : '' };
+  }
   const emptyCart = (ctx, o = {}) => P.ui.empty({ icon: 'shopping-bag', tc: o.tc, title: o.title || L('Your cart is empty', 'ನಿಮ್ಮ ಕಾರ್ಟ್ ಖಾಲಿಯಾಗಿದೆ'), body: esc(o.body || L('Add dishes from a kitchen to place an order.', 'ಆರ್ಡರ್ ಮಾಡಲು ಅಡುಗೆಮನೆಯಿಂದ ಖಾದ್ಯ ಸೇರಿಸಿ.')), action: P.btn(L('Find a kitchen', 'ಅಡುಗೆಮನೆ ಹುಡುಕಿ'), { href: ctx.href('customer/home'), icon: 'utensils', lg: true }) });
   const fromOrder = (no) => { const o = P.order(no); return { k: o.kitchen, lines: o.items.map((it) => { const d = P.dishes(o.kitchen).find((x) => x.name.en === it.name); return d ? [d.key, it.qty] : null; }).filter(Boolean) }; };
 
@@ -1144,6 +1206,9 @@
       { id: 'after-order', label: 'Back after placing', kind: 'edge', tcs: ['TC-375'] },
       { id: 'reorder', label: 'Reorder a rejected order', kind: 'data', tcs: ['TC-376'] },
       { id: 'this-phone', label: 'Cart kept on this phone', kind: 'edge', tcs: ['TC-371', 'TC-374'] },
+      { id: 'multi', label: 'Two restaurants in one cart (proposed)', kind: 'data', tcs: ['TC-738'] },
+      { id: 'multi-limit', label: 'Restaurant limit reached (proposed)', kind: 'validation', tcs: ['TC-739'] },
+      { id: 'multi-closed', label: 'One restaurant closed (proposed)', kind: 'edge', tcs: ['TC-740'] },
       { id: 'loading', label: 'Loading', kind: 'loading', tcs: [] },
       { id: 'error', label: 'Could not load', kind: 'error', tcs: [] },
     ],
@@ -1159,8 +1224,18 @@
         return out(`<div class="cu-wrap">${P.banner('ok', `<b>${esc(L(`Order #${o.no} was placed`, `ಆರ್ಡರ್ #${o.no} ಆಗಿದೆ`))}</b><br>${esc(L('Going back does not place it again: the cart is empty and no second order is made.', 'ಹಿಂದೆ ಹೋದರೂ ಮತ್ತೆ ಆರ್ಡರ್ ಆಗುವುದಿಲ್ಲ: ಕಾರ್ಟ್ ಖಾಲಿ, ಎರಡನೇ ಆರ್ಡರ್ ಇಲ್ಲ.'))}`, { tc: 'TC-375' })}
           ${emptyCart(ctx)}<div class="center">${P.btn(L('Track order', 'ಆರ್ಡರ್ ಟ್ರ್ಯಾಕ್ ಮಾಡಿ'), { href: ctx.href('customer/order', { no: o.no }), kind: 'sea', icon: 'map-pin' })}</div></div>`, '', 0);
       }
+      if (s === 'multi' || s === 'multi-limit' || s === 'multi-closed') {
+        const gs = s === 'multi-limit' ? MULTI.concat([{ k: 'babas-cafe', lines: [['chicken-biryani', 1]] }]) : MULTI;
+        const all = calcAll(gs);
+        const o = { readonly: true, tc: 'TC-738', tcNote: s === 'multi' ? 'TC-738' : null, lock: s === 'multi-closed', closedKey: s === 'multi-closed' ? 'prameela' : '', tcClosed: 'TC-740' };
+        if (s === 'multi-limit') o.top = P.banner('err', `<b>${esc(L('Up to 3 restaurants per order (to confirm)', 'ಒಂದು ಆರ್ಡರ್‌ಗೆ ಗರಿಷ್ಠ 3 ರೆಸ್ಟೋರೆಂಟ್ (ದೃಢೀಕರಿಸಬೇಕು)'))}</b><br>${esc(L('Kori Rotti from Ammana Adige was not added: the cart already has 3 restaurants. Place this order first, or remove one.', 'ಅಮ್ಮನ ಅಡುಗೆಯ ಕೋರಿ ರೊಟ್ಟಿ ಸೇರಿಸಲಾಗಿಲ್ಲ: ಕಾರ್ಟ್‌ನಲ್ಲಿ ಈಗಾಗಲೇ 3 ರೆಸ್ಟೋರೆಂಟ್ ಇವೆ. ಮೊದಲು ಈ ಆರ್ಡರ್ ಮಾಡಿ, ಅಥವಾ ಒಂದನ್ನು ತೆಗೆಯಿರಿ.'))}`, { tc: 'TC-739', icon: 'store' });
+        const p = cartPageMulti(ctx, all, o);
+        return out(p.body, p.footer, all.count, all.groups[0].k.key);
+      }
       let c, o = {};
       if (s === 'normal') {
+        const allL = calcAll(liveGroups());
+        if (allL.multi) { const p = cartPageMulti(ctx, allL, {}); return out(p.body, p.footer, allL.count, allL.groups[0].k.key); }
         c = calc(viewCart());
         if (!c.count) return out(`<div class="cu-wrap">${c.reset ? P.banner('info', esc(L('Your saved cart could not be read, so it was cleared.', 'ಉಳಿಸಿದ ಕಾರ್ಟ್ ಓದಲಾಗಲಿಲ್ಲ, ಆದ್ದರಿಂದ ಖಾಲಿ ಮಾಡಲಾಗಿದೆ.')), { icon: 'rotate-ccw' }) : ''}${emptyCart(ctx)}</div>`, '', 0);
         o = { tcLines: 'TC-025', after: ctx.fresh ? '' : taps('TC-254') };
@@ -1206,7 +1281,7 @@
         if (!b || b.disabled) return;
         e.preventDefault();
         if (b.hasAttribute('data-place')) { doPlace(ctx, b); return; }
-        if (b.hasAttribute('data-clear')) { store.set(KEY.cart, { k: null, lines: [] }); FLASH = { text: L('Cart emptied', 'ಕಾರ್ಟ್ ಖಾಲಿ ಮಾಡಲಾಗಿದೆ') }; refresh(ctx, 'normal'); return; }
+        if (b.hasAttribute('data-clear')) { store.set(KEY.cart, { k: null, lines: [] }); setExtras([]); FLASH = { text: L('Cart emptied', 'ಕಾರ್ಟ್ ಖಾಲಿ ಮಾಡಲಾಗಿದೆ') }; refresh(ctx, 'normal'); return; }
         const seed = ctx.state === 'normal' || ctx.state === 'this-phone' || ctx.state === 'signed-out' ? SAMPLE : ctx.state === 'reorder' ? fromOrder(1030) : ctx.state === 'menu-changed' ? { k: 'babas-cafe', lines: [['chilli-chicken', 2], ['chicken-biryani', 1]] } : null;
         cartOp(ctx, b.hasAttribute('data-inc') ? 'inc' : 'dec', b.dataset.k, b.dataset.inc || b.dataset.dec, seed);
       });
@@ -1233,14 +1308,14 @@
     const addrHtml = `${sech(ic('map-pin'), L('Deliver to', 'ಇಲ್ಲಿಗೆ ತಲುಪಿಸಿ'))}<div class="cu-opts" role="radiogroup" aria-label="${esc(L('Deliver to', 'ಇಲ್ಲಿಗೆ ತಲುಪಿಸಿ'))}"${P.tcAttr(o.tcAddr)}>${addrs.map((a) => addrCard(a, a.id === sel, (o.addrOpts || {})[a.id] || {})).join('')}
       <a class="cu-addrow" href="${ctx.href('customer/addresses', { pick: 1 })}">${ic('plus')}${esc(L('Add or change address', 'ವಿಳಾಸ ಸೇರಿಸಿ ಅಥವಾ ಬದಲಿಸಿ'))}</a></div>`;
     const payHtml = `${sech(ic('wallet'), L('Payment', 'ಪಾವತಿ'))}<div class="cu-opts" role="radiogroup" aria-label="${esc(L('Payment', 'ಪಾವತಿ'))}"${P.tcAttr(o.tcPay)}>${payCard('cod', pay === 'cod')}${payCard('upi', pay === 'upi')}</div>`;
-    const btn = o.btn ?? placeBtn(c, { pay, disabled: o.lock, tc: o.tcBtn, label: o.btnLabel });
+    const btn = o.btn ?? placeBtn(o.totals || c, { pay, disabled: o.lock, tc: o.tcBtn, label: o.btnLabel });
     // Note for the kitchen (22 Dec suggestion): optional, 140 characters, quick chips add common requests.
     const nv = o.note ?? kNote();
     const noteHtml = o.lock || o.hidePay ? '' : `${sech(ic('chef-hat'), L('Note for the kitchen', 'ಅಡುಗೆಮನೆಗೆ ಸೂಚನೆ'))}<div class="card pad stack cu-note" style="--g:8px">
       <label class="sr-only" for="cu-note">${esc(L('Note for the kitchen', 'ಅಡುಗೆಮನೆಗೆ ಸೂಚನೆ'))}</label><textarea id="cu-note" rows="2" maxlength="${NOTE_MAX}" data-note placeholder="${esc(L('For example: less spicy, no onion', 'ಉದಾಹರಣೆಗೆ: ಕಡಿಮೆ ಖಾರ, ಈರುಳ್ಳಿ ಬೇಡ'))}">${esc(nv)}</textarea>
       <div class="cu-tries">${NOTE_CHIPS.map(([en, kn]) => `<button type="button" class="chip" data-note-chip="${esc(L(en, kn))}"><span class="face">${ic('plus')}${esc(L(en, kn))}</span></button>`).join('')}</div>
       <div class="cap muted cu-shead"><span>${esc(L('Optional. The kitchen sees it with your order.', 'ಐಚ್ಛಿಕ. ಅಡುಗೆಮನೆ ಇದನ್ನು ನಿಮ್ಮ ಆರ್ಡರ್ ಜೊತೆ ನೋಡುತ್ತದೆ.'))}</span><span data-note-n>${[...nv].length}/${NOTE_MAX}</span></div></div>`;
-    const left = `${o.top || ''}<section class="card"${P.tcAttr(o.tcItems)}>${kstrip(c.k)}${o.linesHtml || c.lines.map((l) => lineRow(c.k, l, { readonly: true })).join('')}</section>${bill(c, o.tcBill)}${o.afterBill || ''}`;
+    const left = o.left ? `${o.top || ''}${o.left}` : `${o.top || ''}<section class="card"${P.tcAttr(o.tcItems)}>${kstrip(c.k)}${o.linesHtml || c.lines.map((l) => lineRow(c.k, l, { readonly: true })).join('')}</section>${bill(c, o.tcBill)}${o.afterBill || ''}`;
     const right = `${o.hideAddr ? '' : addrHtml}${o.hidePay ? '' : payHtml}${noteHtml}${o.after || ''}${mob ? '' : btn}`;
     return { body: `<div class="cu-wrap"><div class="cu-cols"><div class="stack" style="--g:14px">${left}</div><div class="stack" style="--g:14px">${right}</div></div></div>`, footer: mob ? btn : '' };
   }
@@ -1266,6 +1341,7 @@
       { id: 'kannada-address', label: 'Address in Kannada', kind: 'edge', tcs: ['TC-042'] },
       { id: 'restored', label: 'After a page refresh', kind: 'edge', tcs: ['TC-257'] },
       { id: 'first-time', label: 'First-time customer', kind: 'edge', tcs: ['TC-259'] },
+      { id: 'multi', label: 'Two restaurants: one checkout (proposed)', kind: 'data', tcs: ['TC-742', 'TC-744', 'TC-745'] },
       { id: 'signed-out', label: 'Not signed in', kind: 'denied', tcs: ['TC-681'] },
       { id: 'session', label: 'Session expired', kind: 'denied', tcs: ['TC-258'] },
       { id: 'blocked', label: 'Customer blocked', kind: 'denied', tcs: ['TC-397'] },
@@ -1353,6 +1429,17 @@
             ['TC-388', esc(L('A line with no dish name, ₹100 × 1', 'ಖಾದ್ಯದ ಹೆಸರಿಲ್ಲದ ಸಾಲು, ₹100 × 1')), esc(L('Refused: name required', 'ತಿರಸ್ಕೃತ: ಹೆಸರು ಕಡ್ಡಾಯ')), 'bad'],
             ['TC-389', esc(L('Order #1001 line 1 sent a second time', 'ಆರ್ಡರ್ #1001 ಸಾಲು 1 ಎರಡನೇ ಬಾರಿ')), esc(L('Refused: line already exists', 'ತಿರಸ್ಕೃತ: ಸಾಲು ಈಗಾಗಲೇ ಇದೆ')), 'bad'],
           ])}` };
+      }
+      const allL = calcAll(liveGroups());
+      if (s === 'multi' || ((s === 'normal' || s === 'restored') && allL.multi)) {
+        const all = s === 'multi' ? calcAll(MULTI) : allL;
+        const mo = { left: `${groupCards(all, { readonly: true })}${billMulti(all, s === 'multi' ? 'TC-742' : null)}`, totals: all, btnLabel: L(`Place ${all.groups.length} orders`, `${all.groups.length} ಆರ್ಡರ್ ಮಾಡಿ`), lock: s === 'multi',
+          top: multiNote(),
+          after: s === 'multi' ? rows(L('How you pay for several restaurants (proposed)', 'ಹಲವು ರೆಸ್ಟೋರೆಂಟ್‌ಗಳಿಗೆ ಪಾವತಿ (ಪ್ರಸ್ತಾವಿತ)'), [
+            ['TC-744', esc(L(`Online: one payment of ${money(all.total)}`, `ಆನ್‌ಲೈನ್: ${money(all.total)} ಒಂದೇ ಪಾವತಿ`)), esc(L('It covers both orders; each order records its own share', 'ಎರಡೂ ಆರ್ಡರ್‌ಗಳಿಗೆ; ಪ್ರತಿ ಆರ್ಡರ್ ತನ್ನ ಪಾಲು ದಾಖಲಿಸುತ್ತದೆ'))],
+            ['TC-745', esc(L('Cash on delivery', 'ಡೆಲಿವರಿ ವೇಳೆ ನಗದು')), esc(L(`Each rider collects only their own order: ${all.groups.map((g) => `${nm(g.k.name)} ${money(g.total)}`).join(', ')}`, `ಪ್ರತಿ ರೈಡರ್ ತನ್ನ ಆರ್ಡರ್ ಮೊತ್ತ ಮಾತ್ರ ಪಡೆಯುತ್ತಾರೆ: ${all.groups.map((g) => `${nm(g.k.name)} ${money(g.total)}`).join(', ')}`))]]) : '' };
+        const r = checkoutPage(ctx, all.groups[0], mo);
+        return out(r, all.count);
       }
       const r = checkoutPage(ctx, c, o);
       return out(r, c.count);
@@ -1566,11 +1653,23 @@
       { id: 'double', label: 'Place order tapped twice', kind: 'edge', tcs: ['TC-039', 'TC-367'] },
       { id: 'timing', label: 'Opening, closing, midnight', kind: 'edge', tcs: ['TC-041', 'TC-391', 'TC-392', 'TC-393', 'TC-394', 'TC-395', 'TC-396', 'TC-398', 'TC-399', 'TC-401', 'TC-402', 'TC-403', 'TC-404', 'TC-406'] },
       { id: 'weak', label: 'On a 2G network', kind: 'edge', tcs: ['TC-275'] },
+      { id: 'multi', label: 'Two restaurants: two orders (proposed)', kind: 'success', tcs: ['TC-741', 'TC-743'] },
+      { id: 'multi-after', label: 'Two orders, each on its own (proposed)', kind: 'edge', tcs: ['TC-746', 'TC-747', 'TC-748'] },
     ],
     render(ctx) {
       const s = ctx.state;
       const out = (body) => shell(ctx, { title: L('Order placed', 'ಆರ್ಡರ್ ಆಗಿದೆ'), body: `<div class="cu-wrap cu-narrow">${body}</div>${takeFlash()}` });
       const o = (ctx.q.no && P.order(ctx.q.no)) || lastLive() || P.order(1016);
+      const many = String(ctx.q.nos || '').split(',').map((n) => P.order(Number(n))).filter(Boolean);
+      const multiBody = (os, tc) => `${P.banner('ok', `<b>${esc(L(`${os.length} orders placed`, `${os.length} ಆರ್ಡರ್ ಆಗಿವೆ`))}</b><br>${esc(L('One order per restaurant. Each has its own rider, delivery fee and tracking.', 'ಪ್ರತಿ ರೆಸ್ಟೋರೆಂಟ್‌ಗೆ ಒಂದು ಆರ್ಡರ್. ಪ್ರತಿಯೊಂದಕ್ಕೂ ತನ್ನದೇ ರೈಡರ್, ಡೆಲಿವರಿ ಶುಲ್ಕ ಮತ್ತು ಟ್ರ್ಯಾಕಿಂಗ್.'))}`, { tc, icon: 'store' })}
+        ${os.map((x) => `${orderCard(ctx, x)}<div class="row" style="--g:8px;margin-top:-4px">${P.btn(L(`Track order #${x.no}`, `ಆರ್ಡರ್ #${x.no} ಟ್ರ್ಯಾಕ್ ಮಾಡಿ`), { href: ctx.href('customer/order', { no: x.no }), kind: 'tonal', icon: 'map-pin' })}</div>`).join('')}
+        ${P.btn(L('Back to home', 'ಮುಖಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ'), { href: ctx.href('customer/home'), kind: 'secondary', block: true })}`;
+      if (s === 'normal' && many.length > 1) return out(multiBody(many));
+      if (s === 'multi') return out(multiBody([P.order(1015), P.order(1016)], 'TC-741') + rows('', [['TC-743', esc(L('Place order tapped twice, or retried after the network dropped', '"ಆರ್ಡರ್ ಮಾಡಿ" ಎರಡು ಬಾರಿ, ಅಥವಾ ನೆಟ್‌ವರ್ಕ್ ಹೋದ ನಂತರ ಮತ್ತೆ')), esc(L('Still exactly these 2 orders: never 1, never 4', 'ಇನ್ನೂ ಇವೇ 2 ಆರ್ಡರ್: 1 ಅಲ್ಲ, 4 ಅಲ್ಲ'))]]));
+      if (s === 'multi-after') return out(`${multiNote()}${rows(L('After placing: each order on its own (proposed)', 'ಆರ್ಡರ್ ನಂತರ: ಪ್ರತಿ ಆರ್ಡರ್ ಪ್ರತ್ಯೇಕ (ಪ್ರಸ್ತಾವಿತ)'), [
+        ['TC-746', esc(L('#1071 Nagvekar’s accepts; #1072 Prameela rejects (too busy)', '#1071 ನಾಗ್ವೇಕರ್ಸ್ ಒಪ್ಪುತ್ತದೆ; #1072 ಪ್ರಮೀಳಾ ತಿರಸ್ಕರಿಸುತ್ತದೆ (ತುಂಬಾ ಬ್ಯುಸಿ)')), esc(L('#1072 is refunded in full (online) or there is nothing to pay (cash); #1071 continues; you get a message', '#1072 ಪೂರ್ಣ ಮರುಪಾವತಿ (ಆನ್‌ಲೈನ್) ಅಥವಾ ಪಾವತಿ ಇಲ್ಲ (ನಗದು); #1071 ಮುಂದುವರಿಯುತ್ತದೆ; ನಿಮಗೆ ಸಂದೇಶ ಬರುತ್ತದೆ')), 'warn'],
+        ['TC-747', esc(L('You cancel #1072 while it is being prepared', 'ತಯಾರಾಗುತ್ತಿರುವಾಗ #1072 ರದ್ದು ಮಾಡುತ್ತೀರಿ')), esc(L('Only #1072 is cancelled, with the charge for its stage; #1071 continues', '#1072 ಮಾತ್ರ ರದ್ದು, ಅದರ ಹಂತದ ಶುಲ್ಕದೊಂದಿಗೆ; #1071 ಮುಂದುವರಿಯುತ್ತದೆ'))],
+        ['TC-748', esc(L('Home and My orders', 'ಮುಖಪುಟ ಮತ್ತು ನನ್ನ ಆರ್ಡರ್‌ಗಳು')), esc(L('Both orders show, each with its own status, rider and tracking', 'ಎರಡೂ ಆರ್ಡರ್ ಕಾಣುತ್ತವೆ, ಪ್ರತಿಯೊಂದೂ ತನ್ನದೇ ಸ್ಥಿತಿ, ರೈಡರ್ ಮತ್ತು ಟ್ರ್ಯಾಕಿಂಗ್‌ನೊಂದಿಗೆ'))]])}`);
       if (s === 'normal') return out(`${placedHero(ctx, o, 'TC-034')}${orderCard(ctx, o)}${placedBtns(ctx, o)}`);
       if (s === 'weak') return out(`${placedHero(ctx, o)}${P.banner('info', `<b>${esc(L('Weak 2G network', 'ದುರ್ಬಲ 2G ನೆಟ್‌ವರ್ಕ್'))}</b><br>${esc(L('Your order is placed. Status updates come less often on 2G, and an SMS arrives at each step, so you can follow it even without data.', 'ನಿಮ್ಮ ಆರ್ಡರ್ ಆಗಿದೆ. 2G ನಲ್ಲಿ ಸ್ಥಿತಿ ನವೀಕರಣ ನಿಧಾನ; ಪ್ರತಿ ಹಂತಕ್ಕೂ SMS ಬರುತ್ತದೆ, ಡೇಟಾ ಇಲ್ಲದಿದ್ದರೂ ತಿಳಿಯುತ್ತದೆ.'))}`, { tc: 'TC-275', icon: 'signal-low' })}${orderCard(ctx, o)}${placedBtns(ctx, o)}`);
       if (s === 'examples') {
